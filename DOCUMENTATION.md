@@ -1,6 +1,6 @@
 # Eagle – Factory Management System: Developer Documentation
 
-> **Status (2026-11-30):** the system moved from Supabase to **MySQL + a PHP API (`api.php`)**, to run on the owner's own Hostinger KVM server next to another system. It was tested locally end to end against MySQL 8.4. It has **not been uploaded to the server yet**, and the owner account has **not been created yet**. Deployment steps: **`DEPLOY.md`**.
+> **Status (2026-11-30):** the system moved from Supabase to **MySQL + a PHP API (`api.php`)**, to run on the owner's own Hostinger KVM server (managed with **Dokploy**) next to another system. It was tested locally end to end against MySQL 8.4. It has **not been uploaded to the server yet**, and the owner account has **not been created yet**. Deployment steps: **`DEPLOY.md`**.
 >
 > **To continue working with Claude:** open this folder in Claude Code. It reads `CLAUDE.md` by itself. Then tell it "Read DOCUMENTATION.md first".
 > The Supabase version is kept in `legacy/supabase/` for reference only. The PDF in `legacy/` describes the older version without a server.
@@ -17,30 +17,30 @@ The interface is fully Arabic (RTL), numbers are in English, and it is designed 
 Eagle/
 ├── index.html                ← the whole front end (one file: HTML + CSS + JS)
 ├── api.php                   ← the whole back end (one file: PHP 8 + PDO MySQL)
-├── DEPLOY.md                 ← step-by-step upload to the Hostinger VPS (Arabic)
+├── DEPLOY.md                 ← step-by-step deploy on Dokploy (Arabic)
+├── Dockerfile                ← the container: Alpine + nginx + PHP-FPM ondemand
+├── docker/                   ← nginx.conf, php-fpm.conf, php.ini, start.sh, migrate.php
 ├── CLAUDE.md                 ← summary + rules that Claude Code reads automatically
 ├── DOCUMENTATION.md          ← this file
 ├── .claude/launch.json       ← local preview: php -S 127.0.0.1:5510
 ├── mysql/
 │   ├── schema.sql            ← all tables (applied once)
-│   ├── eagle-config.sample.php ← DB settings → copied to eagle-config.php ABOVE the web folder
-│   ├── nginx-eagle.conf      ← nginx site
-│   ├── php-fpm-eagle.conf    ← PHP-FPM pool in "ondemand" mode (≈0 RAM when idle)
-│   └── mysql-low-memory.cnf  ← optional MySQL memory tuning
+│   └── eagle-config.sample.php ← DB settings file (only without Docker, for local dev)
 └── legacy/
     ├── supabase/             ← the previous Supabase back end (not used)
     ├── suppliers2.html       ← the first version (localStorage only)
     └── Eagle – توثيق نظام إدارة المصنع.pdf
 ```
 
-On the server, the web folder holds **only `index.html` and `api.php`**. `eagle-config.php` (the DB password) sits one folder above it.
+In the container, the web folder `/app/public` holds **only `index.html` and `api.php`**. The DB settings come from Dokploy environment variables (`EAGLE_DB_HOST`, `EAGLE_DB_PORT`, `EAGLE_DB_NAME`, `EAGLE_DB_USER`, `EAGLE_DB_PASS`). On every start, `docker/migrate.php` waits for the database, applies `schema.sql` (safe to repeat), then each new `mysql/0NN_*.sql` once.
 
 ## 3. Why PHP + MySQL (and not Node)
 The server is shared with another system, so the goal was the lowest resource use:
 - **PHP-FPM `ondemand`:** no process runs while nobody uses the system. A request starts one (~20MB), and it exits after 10s idle. Node would keep a process (~50–80MB) running all the time.
 - **No Realtime server:** open pages ask "what changed?" every 10s, only while the page is visible. It's one tiny query on a table of ~12 rows.
 - **No cron:** the daily backup is taken by the first page open after 03:00 Cairo time.
-- nginx gzips the page and the JSON replies.
+- nginx gzips the page and the JSON replies. The whole container idles at ~10–15MB of RAM.
+- Behind Dokploy's proxy, the login lock-out uses the client IP from `X-Forwarded-For`, so one person's failed logins don't lock everyone out.
 
 ## 4. Architecture
 
@@ -194,7 +194,7 @@ Against a throwaway MySQL 8.4 on the developer's machine. It was deleted afterwa
 - no console errors besides the expected 409.
 
 **Not tested yet:**
-- on the real server (nginx + PHP-FPM);
+- building the Docker image and running it on Dokploy (no Docker on the dev machine);
 - PDF, WhatsApp and printing on phones;
 - a full journey through every ledger.
 
@@ -203,7 +203,8 @@ You need PHP 8 with `pdo_mysql`, plus any MySQL/MariaDB.
 ```bash
 mysql -u root -p -e "CREATE DATABASE eagle CHARACTER SET utf8mb4"
 mysql -u root -p eagle < mysql/schema.sql
-# put eagle-config.php one folder ABOVE Eagle/ (or point EAGLE_CONFIG to it)
+# settings: either env vars EAGLE_DB_HOST/PORT/NAME/USER/PASS, or eagle-config.php one folder ABOVE Eagle/
+php docker/migrate.php mysql     # creates/updates the tables (needs the env vars)
 php -S 127.0.0.1:5510
 # open http://127.0.0.1:5510/index.html
 ```
@@ -224,7 +225,7 @@ To test two users at the same time, open `localhost:5510` and `127.0.0.1:5510` (
 ## 11. What's left (by priority)
 
 ### 11.1 Needed before employees use it
-1. **Upload to the server** following `DEPLOY.md`, with HTTPS.
+1. **Deploy staging, then production, on Dokploy** following `DEPLOY.md`.
 2. **Create the owner account straight after upload.**
 3. **Move the old data** with the backup file from the old version.
 4. **Full test** of every ledger on the employees' phones, especially PDF, WhatsApp and printing.
@@ -241,7 +242,7 @@ Production and attendance ledgers, debt ageing, photos of supplier invoices, bar
 
 ## 12. Rules for working on the code
 - `index.html` and `api.php` are the only sources. Keep ES5 in the page and plain PHP in the API, with no framework and no build.
-- **Any change to the database = a new file** `mysql/00N_name.sql`, applied on the server. Never edit `schema.sql` after it has been applied.
+- **Any change to the database = a new file** `mysql/0NN_name.sql` (e.g. `002_add_x.sql`). It's applied automatically once on the next deploy. Never edit `schema.sql` after it has been applied.
 - **A new ledger with a new `fx_*` key** must be:
   1. added to `key_readers` / `key_writers` in `api.php` (otherwise only the admin can use it);
   2. added to `LB` in the last `<script>` and to `LBL` in `__main`.
@@ -256,12 +257,12 @@ Repo: `https://github.com/nextechitsolutionsdev-beep/Eagle`.
 | `staging` | testing. All changes go here first and get tried on the staging copy of the site |
 | `main` | **production**. Only gets `staging` merged into it after testing. No direct commits |
 
-Staging and production should each have **their own database and their own `eagle-config.php`** (e.g. databases `eagle_staging` and `eagle`), so testing never touches real data.
+In Dokploy, staging and production are separate Applications, each with **its own MariaDB** (`eagle_staging` / `eagle`), so testing never touches real data.
 
 ## 14. Continuing the work with Claude
 1. Open this folder in Claude Code and say "Read DOCUMENTATION.md first".
-2. Claude can't reach the server's MySQL directly. Ask it for the SQL or commands, and run them over SSH yourself.
+2. Claude can't reach the server. Deploys happen from the Dokploy panel; send Claude the deployment logs if something fails.
 3. Examples of good requests:
-   - "Give me the Apache setup instead of nginx."
+   - "Something failed on Dokploy, here are the logs."
    - "Split `fx_cl` into separate tables as in 11.2, keeping the current data."
    - "Add a 'view only' permission for each ledger."

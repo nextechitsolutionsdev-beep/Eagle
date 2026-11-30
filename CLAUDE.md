@@ -14,15 +14,17 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 | `index.html` | **the whole front end** in one file (HTML + CSS + plain JS, no build and no framework) |
 | `api.php` | **the whole back end** in one file (PHP 8 + PDO MySQL): login, permissions, saving, users, log, backups |
 | `mysql/schema.sql` | the database tables |
-| `mysql/*.conf`, `mysql/eagle-config.sample.php` | server setup: nginx, PHP-FPM pool (ondemand), optional MySQL tuning, DB settings |
-| `DEPLOY.md` | step-by-step upload to the owner's Hostinger KVM server (Arabic) |
+| `Dockerfile`, `docker/` | the container Dokploy builds: Alpine + nginx + PHP-FPM (ondemand). `docker/migrate.php` creates/updates tables on every start |
+| `mysql/eagle-config.sample.php` | DB settings file, only for running without Docker (local dev) |
+| `DEPLOY.md` | step-by-step deploy on Dokploy, staging and production (Arabic) |
 | `DOCUMENTATION.md` | full documentation: architecture, data, API, permissions, what was done and what's left |
 | `legacy/` | old versions (Supabase back end, the first localStorage-only version, its PDF). Reference only, not edited |
 | `.claude/launch.json` | local preview: `php -S 127.0.0.1:5510` (needs a local MySQL + `eagle-config.php`, see DOCUMENTATION.md §9) |
 
 ## The server
-- The owner's **Hostinger KVM VPS**, **shared with another system**, so keep resource use minimal: no always-on processes, no cron, no websockets.
-- Ubuntu + nginx + PHP-FPM (`ondemand`) + MySQL. The web folder holds only `index.html` and `api.php`. `eagle-config.php` (DB password) sits one folder above it.
+- The owner's **Hostinger KVM VPS** managed with **Dokploy**, **shared with another system**, so keep resource use minimal: no always-on processes besides the one small container, no cron, no websockets.
+- Each environment in Dokploy = one **Application** (built from `Dockerfile`, branch `staging` or `main`) + one **MariaDB** service (`eagle_staging` / `eagle`). DB settings come from env vars `EAGLE_DB_HOST/PORT/NAME/USER/PASS`. Dokploy's Traefik does the domain and HTTPS.
+- **Database changes:** add `mysql/0NN_name.sql`. `docker/migrate.php` applies it once on the next deploy (tracked in `schema_migrations`).
 - Claude has no access to the server. Give the owner SQL/commands to run over SSH.
 
 ## How the code works (summary)
@@ -45,7 +47,7 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 
 ## Important rules
 - **Don't add a framework, a build step, or an always-running process** unless the owner asks. Keep ES5 `var` in one HTML file and plain PHP in one API file.
-- **Any change to the database = a new file** `mysql/00N_name.sql`. Never edit `schema.sql` after it is applied.
+- **Any change to the database = a new file** `mysql/0NN_name.sql` (applied automatically on deploy). Never edit `schema.sql` after it is applied.
 - **A new ledger with a new `fx_*` key** must be:
   1. added to `key_readers` and `key_writers` in `api.php`;
   2. added to `LBL` inside `__main` and to `LB` in the boot script.
@@ -63,9 +65,10 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 
 ## Testing locally
 - MySQL 8.4 is installed on this machine at `C:\Program Files\MySQL\MySQL Server 8.4\bin` (no service). For a throwaway server: `mysqld --no-defaults --initialize-insecure --datadir=<temp>`, then run it on a spare port (e.g. 3317). Create database `eagle`, load `mysql/schema.sql`, and write a config file pointed to by the `EAGLE_CONFIG` env var.
-- Run `php -S 127.0.0.1:5511` with `EAGLE_CONFIG` set, then open `/index.html`. Delete the temp data folder when done.
+- Set the `EAGLE_DB_*` env vars, run `php docker/migrate.php mysql`, then `php -S 127.0.0.1:5511` and open `/index.html`. Delete the temp data folder when done.
 
 ## Current state (2026-11-30)
 - Moved from Supabase to MySQL + `api.php`. Tested locally (API script with 37 checks + browser run).
 - **Not uploaded to the server yet. The owner account has not been created.**
-- Next: follow `DEPLOY.md`, then a full test on phones (PDF, WhatsApp, printing). See DOCUMENTATION.md §11.
+- Docker/Dokploy setup added; `migrate.php` and env-var config tested locally. The Docker image itself was not built locally (no Docker here).
+- Next: deploy staging on Dokploy following `DEPLOY.md`, then a full test on phones (PDF, WhatsApp, printing). See DOCUMENTATION.md §11.

@@ -1,0 +1,5 @@
+.git
+.claude
+legacy
+*.md
+mysql/eagle-config.sample.php

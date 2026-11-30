@@ -10,10 +10,16 @@
 declare(strict_types=1);
 
 // ───────────── config ─────────────
-// Looked up outside the web folder first, so the password is never inside the site.
-$cfgFile = getenv('EAGLE_CONFIG') ?: '';
-foreach ([$cfgFile, dirname(__DIR__) . '/eagle-config.php', __DIR__ . '/eagle-config.php'] as $f) {
-  if ($f && is_file($f)) { $CFG = require $f; break; }
+// Docker / Dokploy: environment variables EAGLE_DB_HOST, EAGLE_DB_PORT, EAGLE_DB_NAME, EAGLE_DB_USER, EAGLE_DB_PASS.
+// Plain server: a config file outside the web folder, so the password is never inside the site.
+if (getenv('EAGLE_DB_NAME')) {
+  $CFG = ['db_host' => getenv('EAGLE_DB_HOST') ?: '127.0.0.1', 'db_port' => (int)(getenv('EAGLE_DB_PORT') ?: 3306),
+          'db_name' => getenv('EAGLE_DB_NAME'), 'db_user' => getenv('EAGLE_DB_USER') ?: '', 'db_pass' => getenv('EAGLE_DB_PASS') ?: ''];
+} else {
+  $cfgFile = getenv('EAGLE_CONFIG') ?: '';
+  foreach ([$cfgFile, dirname(__DIR__) . '/eagle-config.php', __DIR__ . '/eagle-config.php'] as $f) {
+    if ($f && is_file($f)) { $CFG = require $f; break; }
+  }
 }
 if (empty($CFG)) { http_response_code(500); exit('{"error":"no_config"}'); }
 
@@ -95,7 +101,17 @@ function valid_un(string $un): bool { return (bool)preg_match('/^[a-z0-9._-]{2,4
 function clean_pages($p): array {
   return is_array($p) ? array_values(array_unique(array_filter(array_map('strval', $p), fn($x) => in_array($x, PAGES, true)))) : [];
 }
-function client_ip(): string { return substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45); }
+// Behind Dokploy's proxy (Traefik) REMOTE_ADDR is the proxy, so use the address the proxy appended last.
+function client_ip(): string {
+  $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+  $xff = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+  if ($xff !== '' && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+    $parts = array_map('trim', explode(',', $xff));
+    $last = end($parts);
+    if (filter_var($last, FILTER_VALIDATE_IP)) $ip = $last;
+  }
+  return substr($ip, 0, 45);
+}
 
 function new_session(int $uid): string {
   $tok = bin2hex(random_bytes(32));

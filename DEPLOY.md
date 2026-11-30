@@ -1,110 +1,103 @@
-# رفع Eagle على سيرفر Hostinger KVM
+# رفع Eagle على Dokploy
 
-الخطوات دي لـ Ubuntu (ده الافتراضي في Hostinger). كل أمر بيتكتب في الـ SSH كـ `root`.
-السيستم محتاج 3 حاجات: **nginx** و **PHP-FPM** و **MySQL**. لو السيستم التاني عندك شغال بيهم، هتستخدم نفس اللي موجود.
+السيستم بيترفع كـ **2 خدمات** في Dokploy:
+1. **داتابيز MariaDB**: فيها البيانات.
+2. **تطبيق (Application)**: كونتينر صغير جداً (nginx + PHP) بيتبني من الـ `Dockerfile` اللي في الريبو.
 
-## 1. اتأكد إيه اللي موجود على السيرفر
+Dokploy هو اللي بيعمل الدومين والـ HTTPS لوحده.
+والجداول **بتتعمل لوحدها** أول ما التطبيق يشتغل، فمش محتاج تدخل على الداتابيز ولا تشغّل SQL.
 
-```bash
-nginx -v; apache2 -v; php -v; mysql --version
-```
+| | الستيجنج (للتجربة) | البرودكشن (الحقيقي) |
+|---|---|---|
+| البرانش | `staging` | `main` |
+| اسم الداتابيز | `eagle_staging` | `eagle` |
 
-- لو nginx مش موجود ومفيش Apache: `apt install -y nginx`
-- لو **Apache** هو اللي شغال (مش nginx): كلّم Claude وقوله، هيديك إعداد Apache بدل nginx.
-- لو PHP مش موجود: `apt install -y php-fpm php-mysql`
-- لو MySQL مش موجود: `apt install -y mysql-server` (أو MariaDB، الاتنين شغالين)
+كل واحد ليه **داتابيز لوحده**، عشان التجربة عمرها ما تلمس البيانات الحقيقية.
 
-ولو PHP موجود، اتأكد إن فيه `pdo_mysql`:
-```bash
-php -m | grep pdo_mysql || apt install -y php-mysql
-```
+---
+
+## 1. اعمل Project
+في Dokploy: **Projects → Create Project** → سمّيه `eagle`.
 
 ## 2. الداتابيز
+جوه الـ Project: **Create Service → Database → MariaDB**
 
-```bash
-mysql -u root -p
-```
-جوه MySQL (غيّر الباسورد لباسورد قوي):
-```sql
-CREATE DATABASE eagle CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'eagle'@'localhost' IDENTIFIED BY 'باسورد-قوي-هنا';
-GRANT SELECT, INSERT, UPDATE, DELETE ON eagle.* TO 'eagle'@'localhost';
-EXIT;
-```
-المستخدم `eagle` ليه صلاحية على داتابيز `eagle` بس، ومش هيقدر يلمس داتابيز السيستم التاني.
-
-## 3. الملفات
-
-```bash
-mkdir -p /var/www/eagle/public
-```
-ارفع (بـ SFTP أو FileZilla):
-| الملف | يتحط فين |
+| الخانة | القيمة |
 |---|---|
-| `index.html` | `/var/www/eagle/public/` |
-| `api.php` | `/var/www/eagle/public/` |
-| `mysql/schema.sql` | `/var/www/eagle/` |
-| `mysql/eagle-config.sample.php` | `/var/www/eagle/eagle-config.php` (لاحظ الاسم الجديد) |
+| Name | `eagle-staging-db` |
+| Database Name | `eagle_staging` |
+| Database User | `eagle` |
+| Database Password | اعمل **Generate** أو اكتب باسورد قوي |
+| Root Password | Generate |
 
-**مهم:** ملف الإعدادات بيتحط **فوق** فولدر `public` عشان محدش يقدر يفتحه من المتصفح.
+اضغط **Create**، وبعدين **Deploy**.
+بعد ما تشتغل، افتح تاب **General** وانسخ **Internal Host**. ده الاسم اللي التطبيق هيكلم بيه الداتابيز من جوه السيرفر، وشكله حاجة زي `eagle-eaglestagingdb-xxxxxx`.
 
-اعمل الجداول، وحط باسورد الداتابيز في ملف الإعدادات:
-```bash
-mysql -u root -p eagle < /var/www/eagle/schema.sql
-nano /var/www/eagle/eagle-config.php      # اكتب الباسورد اللي عملته في خطوة 2
-chown -R www-data:www-data /var/www/eagle
-chmod 640 /var/www/eagle/eagle-config.php
+> ما تفتحش **External Port** للداتابيز. محدش محتاج يوصلها من بره السيرفر.
+
+## 3. التطبيق
+جوه نفس الـ Project: **Create Service → Application** → سمّيه `eagle-staging`.
+
+### Source (تاب General)
+| الخانة | القيمة |
+|---|---|
+| Provider | **Git** (أو GitHub لو مربوط) |
+| Repository URL | `https://github.com/nextechitsolutionsdev-beep/Eagle.git` |
+| Branch | `staging` |
+| Build Path | `/` |
+
+اضغط **Save**.
+
+### Build Type
+اختار **Dockerfile**، وخلي Docker File = `Dockerfile` و Docker Context Path = `.`
+
+### Environment (تاب Environment)
+الصق ده، وغيّر أول سطر وآخر سطر:
+```
+EAGLE_DB_HOST=الـ-Internal-Host-من-خطوة-2
+EAGLE_DB_PORT=3306
+EAGLE_DB_NAME=eagle_staging
+EAGLE_DB_USER=eagle
+EAGLE_DB_PASS=باسورد-الداتابيز-من-خطوة-2
+```
+**Save**.
+
+### الدومين (تاب Domains)
+**Add Domain**:
+- **Host:** اضغط زرار **Generate** عشان Dokploy يديك دومين مؤقت مجاني (`...traefik.me`)، أو اكتب ساب دومين بتاعك.
+- **Container Port:** `80`
+- **HTTPS:** شغّله لو دومين حقيقي، واختار Let's Encrypt. دومين `traefik.me` بيشتغل على HTTP عادي.
+
+### Deploy
+اضغط **Deploy**، وتابع تاب **Logs / Deployments**. لما تشوف السطر ده يبقى كله تمام:
+```
+migrate: database ready
 ```
 
-## 4. PHP-FPM (توفير الرامات)
+## 4. أول تشغيل
+افتح الدومين **على طول** واعمل حساب المالك. لحد ما تعمله، أي حد يفتح اللينك يقدر يعمله هو.
 
-ارفع `mysql/php-fpm-eagle.conf` وحطه هنا (غيّر `8.3` لنسخة PHP عندك):
-```bash
-cp php-fpm-eagle.conf /etc/php/8.3/fpm/pool.d/eagle.conf
-systemctl restart php8.3-fpm
-```
-وضع `ondemand` معناه إن مفيش ولا عملية PHP شغالة طول ما محدش بيستخدم السيستم، وأول ما طلب ييجي العملية بتقوم وبتقفل بعد 10 ثواني. يعني تقريباً **صفر رامات وهو مش شغال**.
+## 5. تحديث الستيجنج بعد كده
+أي push على برانش `staging` → ادخل على التطبيق في Dokploy واضغط **Deploy**.
+ولو عايز ده يحصل لوحده: فعّل **Autodeploy** وحط الـ Webhook URL اللي Dokploy بيديهولك في إعدادات الريبو على GitHub (Settings → Webhooks).
 
-## 5. nginx
-
-```bash
-cp nginx-eagle.conf /etc/nginx/sites-available/eagle
-nano /etc/nginx/sites-available/eagle       # غيّر server_name للدومين أو الساب دومين بتاعك
-ln -s /etc/nginx/sites-available/eagle /etc/nginx/sites-enabled/
-nginx -t && systemctl reload nginx
-```
-لازم الدومين (أو ساب دومين زي `eagle.yourdomain.com`) يبقى عامل **A record** على IP السيرفر.
-
-## 6. HTTPS (ضروري عشان الباسوردات)
-
-```bash
-apt install -y certbot python3-certbot-nginx
-certbot --nginx -d eagle.yourdomain.com
-```
-
-## 7. أول تشغيل
-
-افتح `https://eagle.yourdomain.com` **على طول** واعمل حساب المالك. لحد ما تعمله، أي حد يفتح اللينك يقدر يعمله هو.
-
-## 8. (اختياري) تقليل رامات MySQL
-
-`mysql/mysql-low-memory.cnf` بينزّل استهلاك MySQL من حوالي 400MB لحوالي 120MB.
-⚠️ الإعداد ده بيأثر على MySQL كله، ومعاه داتابيز السيستم التاني. لو داتابيز السيستم التاني كبيرة، كبّر `innodb_buffer_pool_size` أو ما تستخدمش الملف ده.
-```bash
-cp mysql-low-memory.cnf /etc/mysql/conf.d/low-memory.cnf
-systemctl restart mysql
-```
+## 6. البرودكشن (بعد ما الستيجنج يتجرب)
+نفس الخطوات 2 و 3 بالظبط، بس:
+- الداتابيز: `eagle-db` واسم الداتابيز `eagle`.
+- التطبيق: `eagle-prod`، والبرانش `main`.
+- الـ Environment: `EAGLE_DB_NAME=eagle`، والـ Host والباسورد بتوع داتابيز البرودكشن.
+- الدومين: الدومين الحقيقي، و HTTPS شغال.
 
 ## الاستهلاك المتوقع
-- **PHP:** صفر وهو مش شغال، وحوالي 20MB لكل طلب وهو شغال.
-- **nginx:** حوالي 5MB لو أصلاً شغال للسيستم التاني.
-- **الصفحة المفتوحة:** طلب صغير جداً كل 10 ثواني (بس والصفحة قدامك، مش في الخلفية).
-- **الباك أب اليومي:** بيتعمل لوحده مع أول فتح للسيستم بعد 3 الفجر، ومفيش cron.
+- **التطبيق:** حوالي 10 لـ 15MB رامات وهو مش شغال. PHP بيقوم بس لما ييجي طلب، وبيقفل بعد 10 ثواني.
+- **MariaDB:** حوالي 80 لـ 150MB.
+- **الصفحة المفتوحة:** طلب صغير كل 10 ثواني، بس والصفحة قدامك على الشاشة.
+- **الباك أب اليومي:** بيتعمل لوحده جوه الداتابيز مع أول فتح بعد 3 الفجر. وكمان تقدر تفعّل **Backups** من صفحة الداتابيز في Dokploy عشان تاخد نسخة لبره السيرفر (S3).
 
-## لو حصلت مشكلة
-```bash
-tail -50 /var/log/nginx/error.log
-journalctl -u php8.3-fpm -n 50
-```
-- الصفحة بتقول "مفيش اتصال بالسيرفر": غالباً `eagle-config.php` مش في مكانه أو الباسورد غلط.
-- رسالة `no_config` لما تفتح `/api.php`: ملف الإعدادات مش في `/var/www/eagle/`.
+## لو حصلت مشكلة (تاب Logs في التطبيق)
+| الرسالة | السبب |
+|---|---|
+| `migrate: waiting for database` متكررة وبعدين `not reachable` | الـ `EAGLE_DB_HOST` غلط، أو الداتابيز مش شغالة |
+| `Access denied` | اليوزر أو الباسورد غلط في الـ Environment |
+| `EAGLE_DB_NAME is not set` | الـ Environment ما اتحفظش. احفظه واعمل Deploy تاني |
+| الصفحة بتقول "مفيش اتصال بالسيرفر" | افتح الـ Logs وشوف آخر error |
