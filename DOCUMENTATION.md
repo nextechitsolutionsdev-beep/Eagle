@@ -1,6 +1,6 @@
 # Eagle – Factory Management System: Developer Documentation
 
-> **Status (2026-11-30):** the system moved from Supabase to **MySQL + a PHP API (`api.php`)**, to run on the owner's own Hostinger KVM server (managed with **Dokploy**) next to another system. It was tested locally end to end against MySQL 8.4. It has **not been uploaded to the server yet**, and the owner account has **not been created yet**. Deployment steps: **`DEPLOY.md`**.
+> **Status (2026-11-30):** the system runs on **MySQL (MariaDB) + a PHP API (`api.php`)** in Docker on the owner's Hostinger KVM server, managed with **Dokploy**, next to another system. **Staging is deployed and running** (Dokploy app `eagle-staging`, DB `eagle-staging-db`, branch `staging`). **Production is not created yet.** Deployment steps: **`DEPLOY.md`**. Environments, workflow and deploy lessons: the top of **`CLAUDE.md`**.
 >
 > **To continue working with Claude:** open this folder in Claude Code. It reads `CLAUDE.md` by itself. Then tell it "Read DOCUMENTATION.md first".
 > The Supabase version is kept in `legacy/supabase/` for reference only. The PDF in `legacy/` describes the older version without a server.
@@ -225,8 +225,8 @@ To test two users at the same time, open `localhost:5510` and `127.0.0.1:5510` (
 ## 11. What's left (by priority)
 
 ### 11.1 Needed before employees use it
-1. **Deploy staging, then production, on Dokploy** following `DEPLOY.md`.
-2. **Create the owner account straight after upload.**
+1. ~~Deploy staging on Dokploy~~ (done 2026-11-30). Finish testing it, then merge `staging` → `main` and create production (`eagle-prod` + `eagle-db`, real domain + HTTPS) following `DEPLOY.md` §6.
+2. **Create the owner account straight after each deploy** (staging and production each have their own users).
 3. **Move the old data** with the backup file from the old version.
 4. **Full test** of every ledger on the employees' phones, especially PDF, WhatsApp and printing.
 5. A weekly **off-server copy** of the database (`mysqldump eagle > eagle.sql`, downloaded somewhere else), because the daily backups live on the same server.

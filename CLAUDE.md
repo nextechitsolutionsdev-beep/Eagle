@@ -3,6 +3,39 @@
 > This file is read automatically by Claude Code at the start of any session in this folder.
 > **Read `DOCUMENTATION.md` first**, at the start of every session and before any work. It has the full detailed explanation.
 
+## ⚠️ Environments & deployment (read before touching anything)
+The project is **live on Dokploy** with two environments. **Never push untested work to `main`.**
+
+| | **Staging** (testing) | **Production** (real factory data) |
+|---|---|---|
+| Git branch | `staging` | `main` |
+| Dokploy app | `eagle-staging` | `eagle-prod` (not created yet) |
+| Dokploy DB (MariaDB) | `eagle-staging-db`, database `eagle_staging`, user `eagle` | `eagle-db`, database `eagle` (not created yet) |
+| Domain | temporary `*.traefik.me` (HTTP) | real domain + HTTPS (not set yet) |
+
+- **Repo:** `https://github.com/nextechitsolutionsdev-beep/Eagle` (public, Next Tech). Commits are made as "Next Tech" (repo-local git config).
+- **Server:** the owner's Hostinger KVM VPS, managed with **Dokploy** (Docker + Traefik), **shared with another system**. Keep resource use minimal: one small container, no cron, no websockets, no extra services.
+- **Claude has no access to the server or the Dokploy panel.** The owner clicks in the panel; ask them for screenshots or the Logs tab when something fails.
+
+### Git workflow
+1. Work and commit on `staging` (or a feature branch made from it). Push `staging`.
+2. The owner deploys `eagle-staging` in Dokploy (Deploy button) and tests it.
+3. Only after the owner confirms it works: merge `staging` into `main` and push. **Ask the owner first.** Never commit to `main` directly.
+4. The owner deploys `eagle-prod` from `main`.
+
+### How a deploy works
+- Dokploy clones the branch and builds `Dockerfile`: Alpine + nginx + PHP-FPM (`ondemand`, ~10-15MB idle). Only `index.html` and `api.php` are served.
+- **DB settings are env vars** set in the Dokploy app's Environment tab: `EAGLE_DB_HOST` (the DB's *Internal Host* from Dokploy), `EAGLE_DB_PORT=3306`, `EAGLE_DB_NAME`, `EAGLE_DB_USER`, `EAGLE_DB_PASS`. Never put passwords in the repo.
+- On every container start, `docker/start.sh` runs `docker/migrate.php`: it waits for the DB, applies `mysql/schema.sql` (safe to repeat), then each new `mysql/0NN_name.sql` **once** (tracked in table `schema_migrations`). A good start logs `migrate: database ready`.
+- **Database changes = a new `mysql/0NN_name.sql` file** (e.g. `002_add_x.sql`). It reaches staging first, then production when merged to `main`. It must be safe for existing data.
+- Full click-by-click steps (Arabic) are in `DEPLOY.md`.
+
+### Lessons from the first staging deploy (2026-11-30)
+- In Dokploy choose Provider **Git** (plain URL), not **GitHub**. GitHub needs a linked GitHub app and fails with "Github Provider not found".
+- The branch is `staging`. A typo (`stagging`) fails the clone.
+- `getaddrinfo ... failed` in the Logs = `EAGLE_DB_HOST` is wrong (it must be the DB's Internal Host, with no placeholder text). After changing env vars, press **Deploy** again.
+- Behind Traefik the client IP comes from `X-Forwarded-For` (`client_ip()` in `api.php`), so the login lock-out is per person.
+
 ## What the project is
 A management system for a clothing factory called Eagle: suppliers, inventory, accessories, printing, expenses, clients and invoices, cutting, cost per piece, supplier accounts, profits, users, backup, operations log.
 - **The interface:** fully Arabic, RTL, in plain Egyptian dialect. **Numbers always in English** (`toLocaleString('en-US')`). Designed for the phone first.
@@ -19,13 +52,7 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 | `DEPLOY.md` | step-by-step deploy on Dokploy, staging and production (Arabic) |
 | `DOCUMENTATION.md` | full documentation: architecture, data, API, permissions, what was done and what's left |
 | `legacy/` | old versions (Supabase back end, the first localStorage-only version, its PDF). Reference only, not edited |
-| `.claude/launch.json` | local preview: `php -S 127.0.0.1:5510` (needs a local MySQL + `eagle-config.php`, see DOCUMENTATION.md §9) |
-
-## The server
-- The owner's **Hostinger KVM VPS** managed with **Dokploy**, **shared with another system**, so keep resource use minimal: no always-on processes besides the one small container, no cron, no websockets.
-- Each environment in Dokploy = one **Application** (built from `Dockerfile`, branch `staging` or `main`) + one **MariaDB** service (`eagle_staging` / `eagle`). DB settings come from env vars `EAGLE_DB_HOST/PORT/NAME/USER/PASS`. Dokploy's Traefik does the domain and HTTPS.
-- **Database changes:** add `mysql/0NN_name.sql`. `docker/migrate.php` applies it once on the next deploy (tracked in `schema_migrations`).
-- Claude has no access to the server. Give the owner SQL/commands to run over SSH.
+| `.claude/launch.json` | local preview: `php -S 127.0.0.1:5510` (needs a local MySQL + DB settings, see DOCUMENTATION.md §9) |
 
 ## How the code works (summary)
 1. All server calls go through `window.__api(action, body)` → `POST api.php?a=<action>` with header `X-Eagle-Token` (token in localStorage `eagle_tok`). Errors reject with `e.code`; `'network'` = unreachable.
@@ -38,12 +65,6 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 8. Each ledger has `xxBuild()` (once) and `xxRender()` (on every open). The router uses `location.hash` and `route()`.
 9. The operations log is written with `logA(w,a,n,d)` → `log_add` (the server stamps the name and time).
 10. Daily backup: taken by the first `me` call after 03:00 Cairo time, kept 30 days. No cron.
-
-## Git branches
-- Repo: `https://github.com/nextechitsolutionsdev-beep/Eagle` (Next Tech).
-- **`staging`** = where all work and testing happen. Commit and push here first.
-- **`main`** = **production**. Only updated by merging `staging` after it was tested on the staging server. Never commit to `main` directly.
-- Flow: work on `staging` (or a feature branch from it) → test on staging → merge `staging` into `main` → deploy `main` to production.
 
 ## Important rules
 - **Don't add a framework, a build step, or an always-running process** unless the owner asks. Keep ES5 `var` in one HTML file and plain PHP in one API file.
@@ -64,11 +85,11 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 - After editing `api.php`: `php -l api.php`.
 
 ## Testing locally
-- MySQL 8.4 is installed on this machine at `C:\Program Files\MySQL\MySQL Server 8.4\bin` (no service). For a throwaway server: `mysqld --no-defaults --initialize-insecure --datadir=<temp>`, then run it on a spare port (e.g. 3317). Create database `eagle`, load `mysql/schema.sql`, and write a config file pointed to by the `EAGLE_CONFIG` env var.
+- MySQL 8.4 is installed on this machine at `C:\Program Files\MySQL\MySQL Server 8.4\bin` (no service). For a throwaway server: `mysqld --no-defaults --initialize-insecure --datadir=<temp>`, then run it on a spare port (e.g. 3317). Create a database (e.g. `eagle_staging`) and a user for it.
 - Set the `EAGLE_DB_*` env vars, run `php docker/migrate.php mysql`, then `php -S 127.0.0.1:5511` and open `/index.html`. Delete the temp data folder when done.
 
 ## Current state (2026-11-30)
-- Moved from Supabase to MySQL + `api.php`. Tested locally (API script with 37 checks + browser run).
-- **Not uploaded to the server yet. The owner account has not been created.**
-- Docker/Dokploy setup added; `migrate.php` and env-var config tested locally. The Docker image itself was not built locally (no Docker here).
-- Next: deploy staging on Dokploy following `DEPLOY.md`, then a full test on phones (PDF, WhatsApp, printing). See DOCUMENTATION.md §11.
+- Moved from Supabase to MySQL + `api.php`, then to Docker on Dokploy.
+- **Staging is deployed and running** on Dokploy (`eagle-staging` + `eagle-staging-db`, branch `staging`). The container connects and the tables were created (`migrate: database ready`).
+- Not confirmed yet: the owner account on staging, a save surviving a refresh, and phones (PDF, WhatsApp, printing).
+- **Production is not created yet.** Next: finish testing staging → merge `staging` into `main` (after the owner's OK) → create `eagle-prod` + `eagle-db` with the real domain and HTTPS (`DEPLOY.md` §6). See DOCUMENTATION.md §11.
