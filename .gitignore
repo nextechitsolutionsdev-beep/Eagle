@@ -1,0 +1,19 @@
+# server settings with the database password – never commit
+eagle-config.php
+*.local.php
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# database dumps and backups
+*.sql.gz
+*.dump
+Eagle-backup-*.json
+Eagle-server-backup-*.json

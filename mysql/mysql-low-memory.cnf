@@ -1,0 +1,16 @@
+# OPTIONAL – lowers MySQL memory use (from ~400MB down to ~120MB).
+# ⚠️ This applies to the WHOLE MySQL server. If your other system uses the same MySQL and has
+#    a big database, raise innodb_buffer_pool_size to fit it (or skip this file).
+# Copy to /etc/mysql/conf.d/low-memory.cnf (MariaDB: /etc/mysql/mariadb.conf.d/), then:  systemctl restart mysql
+[mysqld]
+performance_schema      = OFF
+innodb_buffer_pool_size = 64M
+innodb_log_buffer_size  = 8M
+max_connections         = 40
+table_open_cache        = 200
+thread_cache_size       = 8
+key_buffer_size         = 8M
+tmp_table_size          = 16M
+max_heap_table_size     = 16M
+max_allowed_packet      = 32M
+skip_name_resolve       = ON
