@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.6">
+<meta name="eagle-build" content="2026-12-05.7">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <style>
@@ -34,7 +34,7 @@ h2{font-size:20px;margin:0 0 12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;min-width:0}
-.stat b{display:block;font-size:clamp(18px,5.6vw,28px);overflow-wrap:anywhere}.stat span{color:var(--mu);font-size:15px}
+.stat b{display:block;font-size:28px;white-space:nowrap;overflow:hidden}.stat span{color:var(--mu);font-size:15px}
 .hero{background:linear-gradient(135deg,var(--hd),#1f5fbf);color:#fff;border-radius:16px;padding:20px;margin-bottom:16px}
 .hero h1{margin:0}.hero p{margin:4px 0 0;opacity:.85}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
@@ -716,6 +716,10 @@ return fetch(API+'?a='+encodeURIComponent(a),{method:'POST',headers:{'Content-Ty
 return r.json().then(function(j){if(r.ok&&j&&j.error===undefined)return j.data;throw er((j&&j.error)||'server_error',r.status)},function(){throw er(r.status>=500||r.status===0?'network':'server_error',r.status)})},function(){throw er('network')})};
 var VER=J('eagle_ver',{}),DIRTY=J('eagle_dirty',{}),STALE={},SEEN={},busy=false,timer=null,inflight={};
 function keep(){try{localStorage.setItem('eagle_ver',JSON.stringify(VER));localStorage.setItem('eagle_dirty',JSON.stringify(DIRTY))}catch(e){}}
+/* big numbers never wrap: shrink each .stat number until it fits its card */
+var fitQ=0;function fitStats(){fitQ=0;var a=document.querySelectorAll(".stat b");for(var i=0;i<a.length;i++){var b=a[i],w=b.clientWidth;if(!w)continue;b.style.fontSize="";var s=parseFloat(getComputedStyle(b).fontSize);while(b.scrollWidth>w&&s>12){s--;b.style.fontSize=s+"px"}}}
+function fitLater(){if(!fitQ){fitQ=1;requestAnimationFrame(fitStats)}}
+window.addEventListener("resize",fitLater);new MutationObserver(fitLater).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class"]});
 function isData(k){return k.indexOf('fx_')===0&&k!=='fx_log'&&k!=='fx_users'}
 function net(s){window.__offline=s==='off';var e=document.getElementById('netSt');if(!e)return;e.textContent={ok:'☁️',wait:'⏳',off:'⚠️'}[s]||'';e.title={ok:'كل التعديلات محفوظة على السيرفر',wait:'جاري الحفظ على السيرفر...',off:'مفيش نت – التعديلات محفوظة على الجهاز وهتتبعت أول ما النت يرجع'}[s]||''}
 var bT=null;function banner(h,ms){var b=document.getElementById('sbBanner');if(!b)return;clearTimeout(bT);if(!h){b.style.display='none';return}b.innerHTML=h+'<button onclick="this.parentNode.style.display=\'none\'" style="position:absolute;top:8px;left:10px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer">✕</button>';b.style.display='block';if(ms)bT=setTimeout(function(){b.style.display='none'},ms)}
