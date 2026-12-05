@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.1">
+<meta name="eagle-build" content="2026-12-05.2">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <style>
@@ -128,7 +128,7 @@ body.nonadmin .adm{display:none!important}
 <a class="tile" href="#cutting"><div class="ic">✂️</div>المقص</a>
 </div>
 <div class="two adm">
-<div class="card"><h2>مشتريات الخامات حسب الصنف</h2><div id="bars"></div><div class="note" id="demo1"></div></div>
+<div class="card"><h2>مشتريات الخامات حسب الصنف</h2><div id="bars"></div></div>
 <div class="card"><h2>متر مقابل كيلو (بالقيمة)</h2>
 <svg viewBox="0 0 120 120" width="100%" height="170" id="donut"></svg>
 <div class="leg"><span><i style="background:var(--pr)"></i>متر</span><span><i style="background:var(--gd)"></i>كيلو</span></div></div>
@@ -225,14 +225,14 @@ var i=e.target.getAttribute&&e.target.getAttribute('data-i');
 if(i===null||i===undefined)return;if(confirm('متأكد إنك عايز تحذف السطر ده؟')){rows.splice(+i,1);save(K1,rows);resetForm();render()}};
 
 function dash(){
-var demo=!rows.length,R=demo?[{type:'قطن',unit:'متر',total:48000},{type:'بوليستر',unit:'كيلو',total:32000},{type:'جينز',unit:'متر',total:27000},{type:'كتان',unit:'متر',total:15000}]:rows;
+var R=rows;
 var tot=0,m=0,k=0,by={};R.forEach(function(r){tot+=r.total;if(r.unit==='متر')m+=r.total;else k+=r.total;by[r.type]=(by[r.type]||0)+r.total});
 var names=Object.keys(by).sort(function(a,b){return by[b]-by[a]}).slice(0,6),mx=by[names[0]]||1;
-$('stats').innerHTML=[['إجمالي المشتريات',fmt(demo?0:tot)],['سطور الموردين',fmt(rows.length)],['أصناف القماش',fmt(types.length)],['الإكسسوارات',fmt(ledgerSum('accessories'))],['الطباعة',fmt(ledgerSum('printing'))],['مصروفات الشهر',fmt(wCost(EX.w)+sumK(EX.p,'amt'))],['المستحق عند التجّار',fmt(clDue())],['القطع المقصوصة',fmt(sumK(CT.rows,'q'))]].map(function(s){return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>'}).join('');
-$('bars').innerHTML=names.map(function(n){return '<div class="bar"><span>'+esc(n)+'</span><div class="track"><div class="fill" style="width:'+Math.round(by[n]/mx*100)+'%"></div></div><span>'+fmt(by[n])+'</span></div>'}).join('');
-$('demo1').textContent=demo?'أرقام تجريبية للشكل لحد ما تضيف بيانات حقيقية.':'';
+$('stats').innerHTML=[['إجمالي المشتريات',fmt(tot)],['سطور الموردين',fmt(rows.length)],['أصناف القماش',fmt(types.length)],['الإكسسوارات',fmt(ledgerSum('accessories'))],['الطباعة',fmt(ledgerSum('printing'))],['مصروفات الشهر',fmt(wCost(EX.w)+sumK(EX.p,'amt'))],['المستحق عند التجّار',fmt(clDue())],['القطع المقصوصة',fmt(sumK(CT.rows,'q'))]].map(function(s){return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>'}).join('');
+$('bars').innerHTML=names.length?names.map(function(n){return '<div class="bar"><span>'+esc(n)+'</span><div class="track"><div class="fill" style="width:'+Math.round(by[n]/mx*100)+'%"></div></div><span>'+fmt(by[n])+'</span></div>'}).join(''):'<div class="bar"><span>لسه مفيش مشتريات</span><div class="track"></div><span>0</span></div>';
+
 var C=251.33,pm=tot?m/tot:0,a=pm*C;
-$('donut').innerHTML='<circle cx="60" cy="60" r="40" fill="none" stroke="#e0a526" stroke-width="20"/><circle cx="60" cy="60" r="40" fill="none" stroke="#1f6feb" stroke-width="20" stroke-dasharray="'+a+' '+(C-a)+'" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" font-size="18" font-weight="bold" fill="currentColor">'+Math.round(pm*100)+'%</text>'}
+$('donut').innerHTML='<circle cx="60" cy="60" r="40" fill="none" stroke="'+(tot?'#e0a526':'#3a4352')+'" stroke-width="20"/><circle cx="60" cy="60" r="40" fill="none" stroke="#1f6feb" stroke-width="20" stroke-dasharray="'+a+' '+(C-a)+'" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" font-size="18" font-weight="bold" fill="currentColor">'+Math.round(pm*100)+'%</text>'}
 
 var PAGES=['dashboard','suppliers','inventory','accessories','printing','expenses','clients','cutting','accounts','costs','supaccts','users','backup','log'],ledgers={};
 function ledgerSum(id){var s=0;load('fx_'+id).forEach(function(r){s+=r.total});return s}
