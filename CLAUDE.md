@@ -24,6 +24,8 @@ The project is **live on Dokploy** with two environments. **Never push untested 
 4. The owner deploys `eagle-prod` from `main`.
 
 ### How a deploy works
+- **Staging autodeploys:** a GitHub webhook (repo Settings → Webhooks, push events) calls Dokploy, so every push to `staging` deploys `eagle-staging` by itself. Production stays manual.
+- **Which version is live:** `<meta name="eagle-build">` near the top of `index.html`. Bump it on every change, then check it with `curl -s <site>/index.html | grep eagle-build`.
 - Dokploy clones the branch and builds `Dockerfile`: Alpine + nginx + PHP-FPM (`ondemand`, ~10-15MB idle). Only `index.html` and `api.php` are served.
 - **DB settings are env vars** set in the Dokploy app's Environment tab: `EAGLE_DB_HOST` (the DB's *Internal Host* from Dokploy), `EAGLE_DB_PORT=3306`, `EAGLE_DB_NAME`, `EAGLE_DB_USER`, `EAGLE_DB_PASS`. Never put passwords in the repo.
 - **Mail (admin password recovery)** is also env vars: `EAGLE_SMTP_HOST`, `EAGLE_SMTP_PORT` (465 SSL / 587 STARTTLS), `EAGLE_SMTP_USER`, `EAGLE_SMTP_PASS` (a Gmail **app password**), optional `EAGLE_SMTP_FROM`, `EAGLE_SMTP_NAME`. Without them the app works, but "نسيت الباسورد؟" answers `mail_off`.
