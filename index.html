@@ -178,7 +178,7 @@ body.nonadmin .adm{display:none!important}
 <h1 id="soonT"></h1>
 <div class="card empty">الدفتر ده هنبنيه في الخطوة الجاية 🚧</div>
 </section>
-<div class="note">نسخة تجريبية للشكل: البيانات محفوظة على الجهاز ده بس. في النسخة الحقيقية هتتحفظ في قاعدة بيانات بحسابات ومستخدمين.</div>
+
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -227,7 +227,7 @@ function dash(){
 var demo=!rows.length,R=demo?[{type:'قطن',unit:'متر',total:48000},{type:'بوليستر',unit:'كيلو',total:32000},{type:'جينز',unit:'متر',total:27000},{type:'كتان',unit:'متر',total:15000}]:rows;
 var tot=0,m=0,k=0,by={};R.forEach(function(r){tot+=r.total;if(r.unit==='متر')m+=r.total;else k+=r.total;by[r.type]=(by[r.type]||0)+r.total});
 var names=Object.keys(by).sort(function(a,b){return by[b]-by[a]}).slice(0,6),mx=by[names[0]]||1;
-$('stats').innerHTML=[['إجمالي المشتريات',fmt(tot)],['سطور الموردين',fmt(rows.length)],['أصناف القماش',fmt(types.length)],['الإكسسوارات',fmt(ledgerSum('accessories'))],['الطباعة',fmt(ledgerSum('printing'))],['مصروفات الشهر',fmt(wCost(EX.w)+sumK(EX.p,'amt'))],['المستحق عند التجّار',fmt(clDue())],['القطع المقصوصة',fmt(sumK(CT.rows,'q'))]].map(function(s){return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>'}).join('');
+$('stats').innerHTML=[['إجمالي المشتريات',fmt(demo?0:tot)],['سطور الموردين',fmt(rows.length)],['أصناف القماش',fmt(types.length)],['الإكسسوارات',fmt(ledgerSum('accessories'))],['الطباعة',fmt(ledgerSum('printing'))],['مصروفات الشهر',fmt(wCost(EX.w)+sumK(EX.p,'amt'))],['المستحق عند التجّار',fmt(clDue())],['القطع المقصوصة',fmt(sumK(CT.rows,'q'))]].map(function(s){return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>'}).join('');
 $('bars').innerHTML=names.map(function(n){return '<div class="bar"><span>'+esc(n)+'</span><div class="track"><div class="fill" style="width:'+Math.round(by[n]/mx*100)+'%"></div></div><span>'+fmt(by[n])+'</span></div>'}).join('');
 $('demo1').textContent=demo?'أرقام تجريبية للشكل لحد ما تضيف بيانات حقيقية.':'';
 var C=251.33,pm=tot?m/tot:0,a=pm*C;
@@ -539,7 +539,7 @@ function cpTable(){var h='';cpModels().forEach(function(m){var o=costOf(m);if(!o
 function cpCalc(){var o=cpSel?costOf(cpSel):null;if(!o)return;$('cp-cost').textContent=fmt(o.cost);$('cp-mgv').textContent=fmt(o.mg);$('cp-price').textContent=fmt(o.price)}
 function cpRender(){var ms=cpModels(),un=0;['accessories','printing'].forEach(function(id){load('fx_'+id).forEach(function(r){if(!r.mdl)un+=r.total})});
 var o=cpSel?costOf(cpSel):null,c=CP[cpSel]||{},st=function(l,v,id,x){return '<div class="stat"'+(x?' style="background:var(--ok)"':'')+'><b'+(id?' id="'+id+'"':'')+'>'+fmt(v)+'</b><span>'+l+'</span></div>'};
-$('s-costs').innerHTML='<h1>💰 تكلفة القطعة <button class="edit noprint" id="cp-print" style="float:left;margin:0">🖨️ طباعة</button></h1><div class="note" style="margin:-8px 0 12px">🔒 الصفحة دي للمالك فقط، وهتتقفل على باقي المستخدمين لما نبني الصلاحيات.</div>'
+$('s-costs').innerHTML='<h1>💰 تكلفة القطعة <button class="edit noprint" id="cp-print" style="float:left;margin:0">🖨️ طباعة</button></h1><div class="note" style="margin:-8px 0 12px">🔒 الصفحة دي للمالك فقط.</div>'
 +'<div class="card"><label>اختار الموديل</label><select id="cp-sel"><option value="">— اختار —</option>'+ms.map(function(m){return '<option'+(m===cpSel?' selected':'')+'>'+esc(m)+'</option>'}).join('')+'</select>'
 +(o?'<div class="stats" style="margin-top:14px">'+st('خامة / قطعة',o.fab)+st('مقص / قطعة',o.cut)+st('إكسسوارات / قطعة',o.acc)+st('طباعة / قطعة',o.prn)+'</div><div class="grid"><div><label>مصاريف تانية للقطعة (خياطة، تشطيب...)</label><input id="cp-ex" inputmode="decimal" value="'+qa(c.ex||'')+'" placeholder="0"></div><div><label>هامش الربح / المصنعية (مبلغ أو %)</label><input id="cp-mg" inputmode="decimal" value="'+qa(c.mg||'')+'" placeholder="مثلًا 20 أو 15%"></div></div><div class="stats" style="margin-top:14px">'+st('التكلفة الكلية للقطعة',o.cost,'cp-cost',1)+st('الهامش',o.mg,'cp-mgv')+st('سعر البيع',o.price,'cp-price',1)+'</div><div class="note">محسوبة على '+fmt(o.q)+' قطعة اتقصت من الموديل ده.</div>':'')+'</div>'
 +'<div class="card scroll"><table><thead><tr><th>الموديل (دوس تشوف التفاصيل)</th><th>القطعة</th><th>اتقص</th><th>التكلفة / قطعة</th><th>الهامش</th><th>سعر البيع</th></tr></thead><tbody id="cp-rows"></tbody></table></div>'
@@ -727,7 +727,7 @@ var authB=false;
 function push(k){var force=DIRTY[k]==='force',v=localStorage.getItem(k);if(v===null){delete DIRTY[k];keep();return Promise.resolve()}inflight[k]=1;
 return window.__api('kv_put',{key:k,value:v,base:force?null:(VER[k]||0)}).then(function(nv){delete inflight[k];VER[k]=nv;delete DIRTY[k];keep()},function(e){delete inflight[k];var c=e.code;
 if(c==='forbidden'){delete DIRTY[k];STALE[k]=1;keep();banner('🚫 مالكش صلاحية تعديل <b>'+E(LB[k]||k)+'</b> — التعديل ده ما اتحفظش على السيرفر.'+RB);return}
-if(c==='conflict'){delete DIRTY[k];STALE[k]=1;keep();banner('⚠️ حد تاني عدّل في <b>'+E(LB[k]||k)+'</b> في نفس الوقت، فآخر تعديل ليك ما اتحفظش عشان ميمسحش شغله. حدّث الصفحة وأعد العملية.'+RB);return}
+if(c==='conflict'){delete DIRTY[k];STALE[k]=1;keep();window.__api('log_add',{w:String(LB[k]||k),a:'تعديل ما اتحفظش (حد تاني كان بيعدّل)',n:0,d:''}).then(function(){},function(){});banner('⚠️ حد تاني عدّل في <b>'+E(LB[k]||k)+'</b> في نفس الوقت، فآخر تعديل ليك ما اتحفظش عشان ميمسحش شغله. حدّث الصفحة وأعد العملية.'+RB);return}
 if(c==='unauthorized'||c==='stopped'){if(!authB){authB=true;banner('🔒 الجلسة خلصت أو الحساب اتوقف، فالتعديلات لسه ما اتبعتتش. اخرج وادخل تاني.')}throw e}
 if(c!=='network'){delete DIRTY[k];keep();banner('⚠️ مشكلة في حفظ '+E(LB[k]||k)+': '+E(c),9000);return}
 throw e})}

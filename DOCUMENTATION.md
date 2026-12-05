@@ -210,8 +210,12 @@ Against a throwaway MySQL 8.4 on the developer's machine. It was deleted afterwa
 
 **Admin email recovery (2026-12-05)**, against a throwaway MariaDB 11.4 + a fake SMTP server (`tests/fake_smtp.py`), script `tests/test_reset.py`, **32 checks, all passed**: linking (wrong password, bad email, too soon, wrong code, confirm), non-admins can't link and get no mail, forgot by username or email, the 60s resend guard, wrong code, short password, successful reset (old sessions die, code can't be reused, old password rejected), the code dies after 5 wrong tries, per-IP send lock, removing the email, and the CLI `reset-password`. The browser flow (link → log out → نسيت الباسورد → code → new password → signed in) was also checked.
 
+**Full walk-through (2026-12-05)**, local MariaDB, phone width 375: suppliers → inventory (in − cut = available), accessories and printing spread over the model, internal and external cutting (colours, piece name auto-filled), cost per piece (60+20+4+5 = 89, correct), invoice with discount + amount in words + PDF + WhatsApp link (`wa.me/20…`), payment and return (FIFO, stock comes back), wages/advances/deductions and place expenses, supplier payments, profits, a page-only user (menu, blocked pages, server refuses writes), change notice within 10s, conflict keeps the other person's work, full backup download + restore, CSV export, stopping a user (session dies, device wiped), no page wider than the screen.
+Fixed during it: the dashboard "total purchases" showed the demo number with no data; an old "data is only on this device" note in clients; an old note on the cost page; a rejected (conflict) save now writes "تعديل ما اتحفظش" to the log instead of only the earlier "أضاف".
+
 **Not tested yet:**
 - sending through real Gmail SMTP on the server;
+- printing from a real phone (only the print CSS was checked);
 - building the Docker image and running it on Dokploy (no Docker on the dev machine);
 - PDF, WhatsApp and printing on phones;
 - a full journey through every ledger.
