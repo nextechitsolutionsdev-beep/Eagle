@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.4">
+<meta name="eagle-build" content="2026-12-05.5">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <style>
@@ -189,7 +189,7 @@ function __main(){
 var K1='fx_rows',K2='fx_types';
 function load(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}}
 function save(k,v){try{var o=localStorage.getItem(k),nw=JSON.stringify(v);if(o===nw)return;localStorage.setItem(k,nw);if(typeof auditDiff==='function')auditDiff(k,o,v);window.__sync&&window.__sync(k)}catch(e){}}
-var LBL={fx_rows:'دفتر الموردين',fx_accessories:'دفتر الإكسسوارات',fx_printing:'دفتر الطباعة',fx_sp:'دفعات الموردين',fx_cp:'تكلفة القطعة',fx_cut:{rows:'دفتر المقص'},fx_ex:{w:'أجور العمال',p:'مصاريف المكان',arch:'الشهور المقفولة'},fx_cl:{inv:'الفواتير',pay:'دفعات التجار',ret:'المرتجعات',stock:'مخزون المنتجات الجاهزة'}};
+var LBL={fx_rows:'دفتر الموردين',fx_accessories:'دفتر الإكسسوارات',fx_printing:'دفتر الطباعة',fx_sp:'دفعات الموردين',fx_cp:'تكلفة القطعة',fx_stock:'مخزون المنتجات الجاهزة',fx_cut:{rows:'دفتر المقص'},fx_ex:{w:'أجور العمال',p:'مصاريف المكان',arch:'الشهور المقفولة'},fx_cl:{inv:'الفواتير',pay:'دفعات التجار',ret:'المرتجعات'}};
 function cnt(a){var m={};a.forEach(function(x){var s=JSON.stringify(x);m[s]=(m[s]||0)+1});return m}
 function dif(a,b){var ma=cnt(a),mb=cnt(b),ad=[],rm=[];Object.keys(mb).forEach(function(s){var d=mb[s]-(ma[s]||0);for(var i=0;i<d;i++)ad.push(JSON.parse(s))});Object.keys(ma).forEach(function(s){var d=ma[s]-(mb[s]||0);for(var i=0;i<d;i++)rm.push(JSON.parse(s))});return {add:ad,rem:rm}}
 function logA(w,a,n,d){try{if(window.__api&&window.__ME)window.__api('log_add',{w:String(w),a:String(a),n:+n||0,d:String(d||'')}).then(function(){},function(){})}catch(e){}}
@@ -412,8 +412,8 @@ if(id==='cl-wa'){clExport(true)}};
 I.insertAdjacentHTML('beforeend','<h2 style="margin-top:24px">👕 المنتجات الجاهزة</h2><div class="card"><div class="grid"><div><label>القطعة</label><input id="st-p" list="cl-pcs" autocomplete="off"></div><div><label>الموديل</label><input id="st-m" list="cl-mds" autocomplete="off"></div><div><label>اللون</label><input id="st-c" list="cl-cls" autocomplete="off"></div><div><label>العدد</label><input id="st-q" type="number" min="0" step="any" inputmode="decimal"></div><div><label>التاريخ</label><input id="st-d" type="date"></div><div><label>ملاحظات</label><input id="st-n" placeholder="اختياري"></div></div><button class="add" id="st-add">＋ إضافة للمخزن</button><div class="note">لحد ما نبني دفتر الإنتاج، الكميات الجاهزة بتضيفها هنا بإيدك. فواتير العملاء بتخصم منها لوحدها، والمرتجع بيرجعها.</div></div><div class="card scroll"><table><thead><tr><th>القطعة</th><th>الموديل</th><th>اللون</th><th>إضافة يدوي</th><th>إنتاج (من المقص)</th><th>اتباع</th><th>مرتجع</th><th>المتاح</th></tr></thead><tbody id="st-rows"></tbody></table></div><details class="card"><summary>سجل الإضافات للمخزن</summary><div class="scroll"><table><tbody id="st-lg"></tbody></table></div></details>');
 I.oninput=I.onchange=function(e){var id=e.target.id;if((id==='st-p'||id==='st-m')&&(e.type==='change'||e.inputType===undefined||e.inputType==='insertReplacementText'))autoPair($('st-p'),$('st-m'),id==='st-p'?'p':'m')};
 I.onclick=function(e){var t=e.target,d=t.dataset||{};
-if(t.id==='st-add'){var p=$('st-p').value.trim(),q=parseFloat($('st-q').value);if(!p||!(q>0)){alert('اكتب القطعة والعدد');return}CL.stock.push({p:p,m:$('st-m').value.trim(),c:$('st-c').value.trim(),q:q,d:$('st-d').value||today(),note:$('st-n').value.trim()});clSave();['st-p','st-m','st-c','st-q','st-n'].forEach(function(k){$(k).value=''});stRender();return}
-if(d.sd!==undefined&&confirm('متأكد إنك عايز تحذف الإضافة دي؟')){CL.stock.splice(+d.sd,1);clSave();stRender()}};
+if(t.id==='st-add'){var p=$('st-p').value.trim(),q=parseFloat($('st-q').value);if(!p||!(q>0)){alert('اكتب القطعة والعدد');return}CL.stock.push({p:p,m:$('st-m').value.trim(),c:$('st-c').value.trim(),q:q,d:$('st-d').value||today(),note:$('st-n').value.trim()});stSave();['st-p','st-m','st-c','st-q','st-n'].forEach(function(k){$(k).value=''});stRender();return}
+if(d.sd!==undefined&&confirm('متأكد إنك عايز تحذف الإضافة دي؟')){CL.stock.splice(+d.sd,1);stSave();stRender()}};
 clRows()}
 function clTot(){var s=0;clD.forEach(function(r){s+=lt(r)});$('cl-tot').value=fmt(s-dsc($('cl-ds').value,s))}
 function clRows(){var inp=function(i,f,v,ex){return '<td><input data-r="'+i+'" data-f="'+f+'" value="'+qa(v==null?'':v)+'" '+(ex||'')+'></td>'},num='type="number" min="0" step="any" inputmode="decimal"';
@@ -463,7 +463,7 @@ g('ir').innerHTML=sh.length?sh.map(function(v){if(!al[v.c])al[v.c]=cAlloc(v.c);v
 var ns=Object.keys(CL.cust).sort(function(a,b){return cAcc(b).r-cAcc(a).r}),T=0,P=0;
 g('tr').innerHTML=ns.length?ns.map(function(n){var a=cAcc(n);T+=a.t-a.rt;P+=a.p;return '<tr><td><button class="edit" data-cn="'+encodeURIComponent(n)+'">'+esc(n)+'</button></td><td>'+esc(CL.cust[n].ph||'—')+'</td><td>'+fmt(a.t-a.rt)+'</td><td>'+fmt(a.p)+'</td><td><b style="color:'+(a.r>0?'var(--dn)':'inherit')+'">'+fmt(a.r)+'</b></td></tr>'}).join('')+'<tr><td colspan="2"><b>الإجمالي</b></td><td><b>'+fmt(T)+'</b></td><td><b>'+fmt(P)+'</b></td><td><b>'+fmt(T-P)+'</b></td></tr>':'<tr><td colspan="5" class="empty">التجّار بيتسجلوا لوحدهم أول ما تعمل فاتورة.</td></tr>';
 clModal()}
-CL.ret=CL.ret||[];CL.stock=CL.stock||[];var clEd=null;
+CL.ret=CL.ret||[];CL.stock=CL.stock||[];(function(){var s=localStorage.getItem('fx_stock');if(s!==null){try{CL.stock=JSON.parse(s)||[]}catch(e){}}})();function stSave(){save('fx_stock',CL.stock)}var clEd=null;
 function dsc(s,b){s=String(s==null?'':s).trim();if(!s)return 0;var n=parseFloat(s);if(isNaN(n))return 0;return s.indexOf('%')>=0?b*n/100:n}
 function lt(i){var b=(+i.q||0)*(+i.pr||0);return b-dsc(i.ds,b)}
 function iSub(v){var s=0;v.items.forEach(function(i){s+=lt(i)});return s}
@@ -702,7 +702,7 @@ exBuild();clBuild();ctBuild();cpBuild();alBuild();authWire();unitChange();render
 /* Eagle ↔ server (api.php + MySQL): login session, download on open, upload on save (with conflict check), change notices every 10s */
 (function(){
 var API='api.php',TK='eagle_tok',POLL=10000;
-var LB={fx_rows:'دفتر الموردين',fx_types:'أصناف القماش',fx_accessories:'الإكسسوارات',fx_accessories_t:'أنواع الإكسسوارات',fx_printing:'الطباعة',fx_printing_t:'أنواع الطباعة',fx_ex:'المصروفات',fx_cl:'دفتر العملاء',fx_cut:'المقص',fx_cp:'تكلفة القطعة',fx_sp:'دفعات الموردين',fx_set:'إعدادات المخزن'};
+var LB={fx_rows:'دفتر الموردين',fx_types:'أصناف القماش',fx_accessories:'الإكسسوارات',fx_accessories_t:'أنواع الإكسسوارات',fx_printing:'الطباعة',fx_printing_t:'أنواع الطباعة',fx_ex:'المصروفات',fx_cl:'دفتر العملاء',fx_cut:'المقص',fx_cp:'تكلفة القطعة',fx_sp:'دفعات الموردين',fx_set:'إعدادات المخزن',fx_stock:'مخزون المنتجات الجاهزة'};
 window.__lbl=function(k){return LB[k]||k};
 var started=false;function go(){if(started)return;started=true;__main()}
 function J(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}}

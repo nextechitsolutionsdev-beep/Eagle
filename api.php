@@ -39,7 +39,7 @@ function key_readers(string $k): array {
     case 'fx_accessories': case 'fx_accessories_t': return ['accessories', 'supaccts'];
     case 'fx_printing': case 'fx_printing_t': return ['printing', 'supaccts'];
     case 'fx_ex': return ['expenses'];
-    case 'fx_cl': return ['clients', 'inventory', 'supaccts', 'cutting'];
+    case 'fx_cl': case 'fx_stock': return ['clients', 'inventory', 'supaccts', 'cutting'];
     case 'fx_cut': return ['cutting', 'inventory', 'clients'];
     case 'fx_cp': return ['clients']; // price auto-fill in invoices
     case 'fx_sp': return ['supaccts'];
@@ -56,7 +56,7 @@ function key_writers(string $k): array {
     case 'fx_cl': return ['clients'];
     case 'fx_cut': return ['cutting'];
     case 'fx_sp': return ['supaccts'];
-    case 'fx_set': return ['inventory'];
+    case 'fx_set': case 'fx_stock': return ['inventory']; // fx_stock = manual finished-product stock (was fx_cl.stock)
   }
   return []; // fx_cp and anything else: admin only
 }
