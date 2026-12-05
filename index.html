@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.13">
+<meta name="eagle-build" content="2026-12-05.14">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <script>/* light/dark chosen on this device (side menu); no choice = follow the phone */try{var t=localStorage.getItem("eagle_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
@@ -694,7 +694,7 @@ function alBuild(){var h=$('s-inventory').querySelector('h1');h.insertAdjacentHT
 var names={inventory:'📦 دفتر المخزن',production:'🧵 دفتر الإنتاج',workers:'👷 دفتر العمال',sales:'💰 دفتر المبيعات',users:'🔐 المستخدمين والصلاحيات'};
 function toggle(o){$('drawer').classList.toggle('open',o);$('ov').style.display=o?'block':'none'}
 $('burger').onclick=function(){toggle(!$('drawer').classList.contains('open'))};$('ov').onclick=function(){toggle(false)};
-function stgRender(){$("set-who").textContent=ME.name+" — "+(ME.username||"")+" — "+(ME.role==="admin"?"أدمن":"موظف");$("set-mail").textContent=ME.email?("مربوط: "+ME.email):"لسه مش مربوط. لو نسيت الباسورد يوصلك كود عليه";$("set-theme").value=document.documentElement.getAttribute("data-theme")||""}
+function stgRender(){var M=window.__ME||ME,w=[M.name];if(M.username&&M.username!==M.name)w.push("اسم الدخول: "+M.username);w.push(ME.role==="admin"?"أدمن":"موظف");$("set-who").textContent=w.join(" — ");$("set-mail").textContent=ME.email?("مربوط: "+ME.email):"لسه مش مربوط. لو نسيت الباسورد يوصلك كود عليه";$("set-theme").value=document.documentElement.getAttribute("data-theme")||""}
 function route(){if(!ME)return;
 var p=(location.hash||'#dashboard').slice(1);
 if(PAGES.indexOf(p)<0&&!names[p])p='dashboard';
