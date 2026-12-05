@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.3">
+<meta name="eagle-build" content="2026-12-05.4">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <style>
@@ -194,10 +194,10 @@ function cnt(a){var m={};a.forEach(function(x){var s=JSON.stringify(x);m[s]=(m[s
 function dif(a,b){var ma=cnt(a),mb=cnt(b),ad=[],rm=[];Object.keys(mb).forEach(function(s){var d=mb[s]-(ma[s]||0);for(var i=0;i<d;i++)ad.push(JSON.parse(s))});Object.keys(ma).forEach(function(s){var d=ma[s]-(mb[s]||0);for(var i=0;i<d;i++)rm.push(JSON.parse(s))});return {add:ad,rem:rm}}
 function logA(w,a,n,d){try{if(window.__api&&window.__ME)window.__api('log_add',{w:String(w),a:String(a),n:+n||0,d:String(d||'')}).then(function(){},function(){})}catch(e){}}
 function auditOne(w,a,b){a=a||[];b=b||[];var x=dif(a,b),ad=x.add.length,rm=x.rem.length;if(!ad&&!rm)return;var nos=function(l){return l.filter(function(z){return z&&z.no!==undefined}).map(function(z){return '#'+z.no}).join(' ')},m=Math.min(ad,rm);if(m>0){logA(w,'عدّل',m,nos(x.add));ad-=m;rm-=m}if(ad>0)logA(w,'أضاف',ad,nos(x.add.slice(m)));if(rm>0)logA(w,'حذف',rm,nos(x.rem.slice(m)))}
-function auditDiff(k,o,v){var lb=LBL[k];if(!lb)return;var old=null;try{old=JSON.parse(o)}catch(e){}if(typeof lb==='string'){if(Array.isArray(v))auditOne(lb,old,v);else logA(lb,'عدّل',1,'')}else Object.keys(lb).forEach(function(p){auditOne(lb[p],old&&old[p],v&&v[p])})}
+var auditT={};function auditDiff(k,o,v){var lb=LBL[k];if(!lb)return;var old=null;try{old=JSON.parse(o)}catch(e){}if(typeof lb==='string'){if(Array.isArray(v))auditOne(lb,old,v);else{clearTimeout(auditT[k]);auditT[k]=setTimeout(function(){logA(lb,'عدّل',1,k==='fx_cp'&&typeof cpSel!=='undefined'?cpSel:'')},2500)}}else Object.keys(lb).forEach(function(p){auditOne(lb[p],old&&old[p],v&&v[p])})}
 var rows=load(K1),types=load(K2),editIdx=-1;
 var $=function(i){return document.getElementById(i)};
-function fmt(n){return Number(n).toLocaleString('en-US',{maximumFractionDigits:2})}
+function fmt(n){var s=Number(n).toLocaleString('en-US',{maximumFractionDigits:2});return s.charAt(0)==='-'?'‎'+s:s}
 function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
 function calc(){var t=(parseFloat($('qty').value)||0)*(parseFloat($('price').value)||0);$('total').value=fmt(t);return t}
 function unitChange(){var m=$('unit').value==='متر';$('qtyl').textContent=m?'عدد الأمتار':'عدد الكيلوهات';$('pricel').textContent=m?'سعر المتر':'سعر الكيلو'}
