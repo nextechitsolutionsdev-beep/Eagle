@@ -95,7 +95,8 @@ open page ─► token? ─no─► needs_setup → login / "create owner" scree
 | `fx_accessories`, `fx_accessories_t` | `{d,sup,mdl,type,price,qty,total,notes}` + types |
 | `fx_printing`, `fx_printing_t` | same shape |
 | `fx_ex` | `{m, w:[wages], p:[workplace expenses], emps:{}, arch:[closed months], pt}` |
-| `fx_cl` | `{inv, pay, ret, stock, cust, pcs, mt, next:1000, co}`: invoices, payments, returns, manual stock |
+| `fx_cl` | `{inv, pay, ret, stock, cust, pcs, mt, next:1000, co}`: invoices, payments, returns (`stock` is the old place of manual stock, read only as a fallback) |
+| `fx_stock` | manual finished-product stock `[{p, m, c, q, d, note}]` (since 2026-12-05; before that `fx_cl.stock`, which store staff could not save) |
 | `fx_cut` | `{rows:[{d,x,m,pc,f,cu,cl,cc:[{c,q}],q,p,mt,u,t}], colors}` (`x=1` = external) |
 | `fx_cp` | `{model: {ex, mg}}`: extra costs and margin |
 | `fx_sp` | supplier payments `{s,d,amt,m,note}` |
@@ -137,6 +138,7 @@ Defined in `key_readers($k)` / `key_writers($k)` at the top of `api.php`. The ad
 | `fx_cp` | admin only | admin + clients (so the price fills in automatically on invoices) |
 | `fx_sp` | supaccts | supaccts |
 | `fx_set` | inventory | any active user |
+| `fx_stock` | inventory | clients, inventory, supaccts, cutting |
 
 ### 6.2 Actions
 
@@ -212,6 +214,9 @@ Against a throwaway MySQL 8.4 on the developer's machine. It was deleted afterwa
 
 **Full walk-through (2026-12-05)**, local MariaDB, phone width 375: suppliers → inventory (in − cut = available), accessories and printing spread over the model, internal and external cutting (colours, piece name auto-filled), cost per piece (60+20+4+5 = 89, correct), invoice with discount + amount in words + PDF + WhatsApp link (`wa.me/20…`), payment and return (FIFO, stock comes back), wages/advances/deductions and place expenses, supplier payments, profits, a page-only user (menu, blocked pages, server refuses writes), change notice within 10s, conflict keeps the other person's work, full backup download + restore, CSV export, stopping a user (session dies, device wiped), no page wider than the screen.
 Fixed during it: the dashboard "total purchases" showed the demo number with no data; an old "data is only on this device" note in clients; an old note on the cost page; a rejected (conflict) save now writes "تعديل ما اتحفظش" to the log instead of only the earlier "أضاف".
+
+**Staging walk-through (2026-12-05)**, on the live staging site with build `2026-12-05.5`. The test data was left there on purpose: 6 supplier rows, accessories/printing, 4 cuts (T100, J200, H300 and external X50), invoices #1000–#1003 with payments, a return and an edit, wages and place expenses, cost per piece for 3 models, and 4 employee accounts (purchases, cutting, sales, store). The accounts are on the owner's Notion page, not in the repo. Checked: every page's totals, discounts (line + invoice, % and amount), FIFO payments, invoice edit updating stock, alerts, profits with a date filter, stopping/reactivating a user, password reset, permission changes taking effect at once, each employee seeing only their pages (the server refuses the rest), JSON backup + CSV export (BOM), the log with user filter, printing.
+Fixed during it: negative numbers showed as `600-` in RTL (now `-600`); the cost page wrote one log line per keystroke (now one per edit); `/` was cached by browsers after a deploy (nginx `no-cache`); **manual stock added by a store-only user was rejected** (moved to its own key `fx_stock`, writable by inventory).
 
 **Not tested yet:**
 - sending through real Gmail SMTP on the server;

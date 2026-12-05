@@ -102,5 +102,6 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 - Moved from Supabase to MySQL + `api.php`, then to Docker on Dokploy.
 - **Staging is deployed and running** on Dokploy (`eagle-staging` + `eagle-staging-db`, branch `staging`). The container connects and the tables were created (`migrate: database ready`).
 - 2026-12-05: admin email recovery added on `staging` (tested locally); needs the `EAGLE_SMTP_*` env vars in Dokploy and a real Gmail test.
-- Not confirmed yet: the owner account on staging, a save surviving a refresh, and phones (PDF, WhatsApp, printing).
+- 2026-12-05: full walk-through on staging (build `.5`), test data and 4 employee accounts left there (accounts on the Notion page). Fixed: manual stock now in its own key `fx_stock` so store staff can save it.
+- Not confirmed yet: real phones (PDF, WhatsApp, printing) and real Gmail SMTP.
 - **Production is not created yet.** Next: finish testing staging → merge `staging` into `main` (after the owner's OK) → create `eagle-prod` + `eagle-db` with the real domain and HTTPS (`DEPLOY.md` §6). See DOCUMENTATION.md §11.
