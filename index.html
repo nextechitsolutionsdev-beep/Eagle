@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.5">
+<meta name="eagle-build" content="2026-12-05.6">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <style>
@@ -33,8 +33,8 @@ h2{font-size:20px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
-.stat b{display:block;font-size:28px}.stat span{color:var(--mu);font-size:15px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;min-width:0}
+.stat b{display:block;font-size:clamp(18px,5.6vw,28px);overflow-wrap:anywhere}.stat span{color:var(--mu);font-size:15px}
 .hero{background:linear-gradient(135deg,var(--hd),#1f5fbf);color:#fff;border-radius:16px;padding:20px;margin-bottom:16px}
 .hero h1{margin:0}.hero p{margin:4px 0 0;opacity:.85}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
@@ -115,7 +115,6 @@ body.nonadmin .adm{display:none!important}
 <div class="wrap">
 <section class="sec" id="s-dashboard">
 <div class="hero"><h1>أهلًا بيك في Eagle</h1><p>ملخص سريع لكل حاجة في المصنع</p></div>
-<div id="alerts"></div>
 <div class="stats adm" id="stats"></div>
 <div class="tiles">
 <a class="tile" href="#suppliers"><div class="ic">📒</div>الموردين</a>
@@ -240,7 +239,7 @@ function invRender(){var g={};rows.forEach(function(r){var k=r.type+'|'+r.unit;g
 CT.rows.forEach(function(r){if(!r.x&&r.f&&r.mt>0){var un=r.u||'متر',k=r.f+'|'+un;g[k]=g[k]||{type:r.f,unit:un,q:0,v:0,u:0};g[k].u+=r.mt}});
 var a=Object.keys(g).map(function(k){return g[k]}).sort(function(x,y){return x.type<y.type?-1:1}),tv=0;
 $('inv-rows').innerHTML=a.length?a.map(function(x,i){var av=x.q-x.u,pr=x.q?x.v/x.q:0,val=av*pr;tv+=val;return '<tr><td>'+(i+1)+'</td><td>'+esc(x.type)+'</td><td>'+x.unit+'</td><td>'+fmt(x.q)+'</td><td>'+fmt(x.u)+'</td><td><b style="color:'+(av<0?'var(--dn)':((+SET.lf>0&&av<=+SET.lf)?'var(--gd)':'inherit'))+'">'+fmt(av)+'</b></td><td>'+fmt(pr)+'</td><td>'+fmt(val)+'</td></tr>'}).join(''):'<tr><td colspan="8" class="empty">المخزن فاضي. أي خامة تضيفها في دفتر الموردين هتظهر هنا لوحدها.</td></tr>';
-$('inv-sum').textContent=fmt(tv);stRender()}
+$('inv-sum').textContent=fmt(tv);stRender();alList()}
 function mk(id,title,ic,typeLbl,qtyLbl){
 var K='fx_'+id,L=load(K),T=load(K+'_t'),ei=-1,sec=$('s-'+id),g=function(s){return $(id+'-'+s)},nc=typeLbl?6:5;
 sec.innerHTML='<h1>'+ic+' '+title+'</h1><div class="card"><div class="grid">'+(typeLbl?'<div><label>'+typeLbl+'</label><input id="'+id+'-type" list="'+id+'-dl" autocomplete="off" placeholder="اكتب أول حرف..."><datalist id="'+id+'-dl"></datalist></div>':'')+'<div><label>التاريخ</label><input id="'+id+'-d" type="date"></div><div><label>المورد (اختياري)</label><input id="'+id+'-s" list="sups" autocomplete="off"></div><div><label>الموديل (اختياري)</label><input id="'+id+'-mdl" list="cl-mds" autocomplete="off"></div><div><label>سعر القطعة</label><input id="'+id+'-price" type="number" min="0" step="any" inputmode="decimal"></div><div><label>'+qtyLbl+'</label><input id="'+id+'-qty" type="number" min="0" step="any" inputmode="decimal"></div><div><label>إجمالي الفلوس</label><input id="'+id+'-total" class="tot" readonly value="0"></div><div><label>ملاحظات</label><input id="'+id+'-notes" placeholder="اختياري"></div></div><button class="add" id="'+id+'-add">＋ إضافة للدفتر</button><button class="cancel" id="'+id+'-cancel" style="display:none">إلغاء التعديل</button></div><div class="card scroll"><table><thead><tr><th>#</th>'+(typeLbl?'<th>'+typeLbl+'</th>':'')+'<th>التاريخ</th><th>المورد</th><th>الموديل</th><th>سعر القطعة</th><th>'+qtyLbl+'</th><th>الإجمالي</th><th>ملاحظات</th><th></th></tr></thead><tbody id="'+id+'-rows"></tbody><tfoot><tr><td colspan="'+nc+'">الإجمالي</td><td id="'+id+'-sq">0</td><td id="'+id+'-sm">0</td><td colspan="2"></td></tr></tfoot></table></div>';
@@ -677,8 +676,9 @@ function prodGroups(){var g={},k=function(p,m,c){var x=p+'|'+m+'|'+c;g[x]=g[x]||
 function lowStock(){var out=[],lf=+SET.lf||0,lp=+SET.lp||0;if(lf>0)fabGroups().forEach(function(x){if(x.av<=lf)out.push({n:x.n,av:x.av,k:'خامة'})});if(lp>0)prodGroups().forEach(function(x){if(x.av<=lp)out.push({n:x.n,av:x.av,k:'منتج'})});return out}
 function dashExtra(){var a=acData(true),ms=Object.keys(a.mo).filter(function(m){return m!=='—'}).sort().slice(-6),mx=1;ms.forEach(function(m){mx=Math.max(mx,a.mo[m].inc,a.mo[m].exp)});
 $('mchart').innerHTML=ms.length?'<div style="display:flex;gap:10px;align-items:flex-end">'+ms.map(function(m){var x=a.mo[m];return '<div style="flex:1;text-align:center"><div style="display:flex;gap:3px;align-items:flex-end;height:120px;justify-content:center"><div style="width:40%;background:var(--pr);height:'+Math.max(2,Math.round(Math.max(0,x.inc)/mx*100))+'%;border-radius:4px 4px 0 0"></div><div style="width:40%;background:var(--gd);height:'+Math.max(2,Math.round(Math.max(0,x.exp)/mx*100))+'%;border-radius:4px 4px 0 0"></div></div><div style="font-size:12px;color:var(--mu)">'+m.slice(2)+'</div></div>'}).join('')+'</div><div class="leg"><span><i style="background:var(--pr)"></i>دخل</span><span><i style="background:var(--gd)"></i>مصروف</span></div>':'<div class="note">لسه مفيش بيانات بتواريخ.</div>';
-var lo=lowStock();$('alerts').innerHTML=lo.length?'<div class="card" style="border-color:var(--gd)"><h2>🔔 تنبيه المخزون ('+lo.length+')</h2>'+lo.slice(0,10).map(function(x){return '<div>'+x.k+': <b>'+esc(x.n)+'</b> — المتاح '+fmt(x.av)+'</div>'}).join('')+(lo.length>10?'<div class="note">وغيرهم...</div>':'')+'</div>':''}
-function alBuild(){var h=$('s-inventory').querySelector('h1');h.insertAdjacentHTML('afterend','<div class="card"><h2>🔔 تنبيه المخزون</h2><div class="grid"><div><label>نبهني لما الخامة تقل عن</label><input id="al-f" type="number" min="0" inputmode="decimal" placeholder="0 = مفيش تنبيه"></div><div><label>نبهني لما المنتج الجاهز يقل عن</label><input id="al-p" type="number" min="0" inputmode="decimal" placeholder="0 = مفيش تنبيه"></div></div></div>');$('al-f').value=SET.lf||'';$('al-p').value=SET.lp||'';$('al-f').onchange=$('al-p').onchange=function(){SET.lf=parseFloat($('al-f').value)||0;SET.lp=parseFloat($('al-p').value)||0;save('fx_set',SET);invRender()}}
+}
+function alList(){var e=$('al-list');if(!e)return;var lo=lowStock();e.innerHTML=lo.length?'<div style="margin-top:10px;color:var(--gd)"><b>قرّب يخلص ('+lo.length+')</b></div>'+lo.slice(0,10).map(function(x){return '<div>'+x.k+': <b>'+esc(x.n)+'</b> — المتاح '+fmt(x.av)+'</div>'}).join('')+(lo.length>10?'<div class="note">وغيرهم...</div>':''):''}
+function alBuild(){var h=$('s-inventory').querySelector('h1');h.insertAdjacentHTML('afterend','<div class="card"><h2>🔔 تنبيه المخزون</h2><div class="grid"><div><label>نبهني لما الخامة تقل عن</label><input id="al-f" type="number" min="0" inputmode="decimal" placeholder="0 = مفيش تنبيه"></div><div><label>نبهني لما المنتج الجاهز يقل عن</label><input id="al-p" type="number" min="0" inputmode="decimal" placeholder="0 = مفيش تنبيه"></div></div><div id="al-list"></div></div>');$('al-f').value=SET.lf||'';$('al-p').value=SET.lp||'';$('al-f').onchange=$('al-p').onchange=function(){SET.lf=parseFloat($('al-f').value)||0;SET.lp=parseFloat($('al-p').value)||0;save('fx_set',SET);invRender()}}
 var names={inventory:'📦 دفتر المخزن',production:'🧵 دفتر الإنتاج',workers:'👷 دفتر العمال',sales:'💰 دفتر المبيعات',users:'🔐 المستخدمين والصلاحيات'};
 function toggle(o){$('drawer').classList.toggle('open',o);$('ov').style.display=o?'block':'none'}
 $('burger').onclick=function(){toggle(!$('drawer').classList.contains('open'))};$('ov').onclick=function(){toggle(false)};
