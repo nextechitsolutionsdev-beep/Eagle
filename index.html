@@ -2,14 +2,14 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.9">
+<meta name="eagle-build" content="2026-12-05.10">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#f3f5f9;--card:#fff;--tx:#1b2330;--mu:#667085;--bd:#dbe0ea;--pr:#1f6feb;--prt:#fff;--dn:#c62828;--ok:#e8f1ff;--hd:#0f2747;--hdt:#fff;--gd:#e0a526;--gr:#1a9b6c;--gdt:#8a5d00;--grt:#137a55}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10151c;--card:#1a212b;--tx:#eef1f5;--mu:#9aa5b5;--bd:#2f3a49;--pr:#4c8dff;--ok:#1d2b44;--hd:#0b1a2f;--gdt:#e0a526;--grt:#34c48b;--dn:#f16868}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#10151c;--card:#1a212b;--tx:#eef1f5;--mu:#9aa5b5;--bd:#2f3a49;--pr:#4c8dff;--ok:#1d2b44;--hd:#0b1a2f;--gdt:#e0a526;--grt:#34c48b;--dn:#f16868}
+--bg:#f3f5f9;--card:#fff;--tx:#1b2330;--mu:#667085;--bd:#dbe0ea;--pr:#1a62d6;--prb:#1a62d6;--prt:#fff;--dn:#c62828;--ok:#e8f1ff;--hd:#0f2747;--hdt:#fff;--gd:#e0a526;--gr:#1a9b6c;--gdt:#8a5d00;--grt:#137a55}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10151c;--card:#1a212b;--tx:#eef1f5;--mu:#9aa5b5;--bd:#2f3a49;--pr:#4c8dff;--prb:#2563eb;--ok:#1d2b44;--hd:#0b1a2f;--gdt:#e0a526;--grt:#34c48b;--dn:#f16868}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10151c;--card:#1a212b;--tx:#eef1f5;--mu:#9aa5b5;--bd:#2f3a49;--pr:#4c8dff;--prb:#2563eb;--ok:#1d2b44;--hd:#0b1a2f;--gdt:#e0a526;--grt:#34c48b;--dn:#f16868}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:Tahoma,Arial,sans-serif;font-size:18px;line-height:1.6}
@@ -50,7 +50,7 @@ label{display:block;font-size:16px;color:var(--mu);margin-bottom:4px}
 input,select{width:100%;font:inherit;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
 .tot{background:var(--ok);font-weight:bold}
 button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:12px 22px}
-.add{background:var(--pr);color:var(--prt);font-weight:bold;margin-top:14px;width:100%;font-size:20px}
+.add{background:var(--prb);color:var(--prt);font-weight:bold;margin-top:14px;width:100%;font-size:20px}
 .del{background:transparent;color:var(--dn);border:1px solid var(--dn);padding:8px 14px;min-height:44px;font-size:15px}
 .edit{background:transparent;color:var(--pr);border:1px solid var(--pr);padding:8px 14px;min-height:44px;font-size:15px;margin-left:6px}
 .cancel{background:transparent;color:var(--mu);border:1px solid var(--bd);width:100%;margin-top:8px}
@@ -62,7 +62,7 @@ th{color:var(--mu);font-size:15px}
 tfoot td{font-weight:bold;font-size:20px;border-bottom:0}
 .empty{text-align:center;color:var(--mu);padding:24px}
 .note{color:var(--mu);font-size:14px;margin-top:8px}
-.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;background:var(--card);color:var(--tx);border:1px solid var(--bd);padding:12px 6px;font-size:16px}.tabs button.on{background:var(--pr);color:var(--prt)}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;background:var(--card);color:var(--tx);border:1px solid var(--bd);padding:12px 6px;font-size:16px}.tabs button.on{background:var(--prb);color:var(--prt);border-color:var(--prb)}
 summary{cursor:pointer;font-size:18px}
 .modal{position:fixed;inset:0;background:#0009;z-index:60;display:none;overflow:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 12px 16px}.modal .box{background:var(--card);max-width:720px;margin:0 auto;border-radius:14px;padding:16px}
 h3{font-size:18px;margin:14px 0 8px}
