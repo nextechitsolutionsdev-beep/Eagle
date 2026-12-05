@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.7">
+<meta name="eagle-build" content="2026-12-05.8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <style>
@@ -718,7 +718,7 @@ var VER=J('eagle_ver',{}),DIRTY=J('eagle_dirty',{}),STALE={},SEEN={},busy=false,
 function keep(){try{localStorage.setItem('eagle_ver',JSON.stringify(VER));localStorage.setItem('eagle_dirty',JSON.stringify(DIRTY))}catch(e){}}
 /* big numbers never wrap: shrink each .stat number until it fits its card */
 var fitQ=0;function fitStats(){fitQ=0;var a=document.querySelectorAll(".stat b");for(var i=0;i<a.length;i++){var b=a[i],w=b.clientWidth;if(!w)continue;b.style.fontSize="";var s=parseFloat(getComputedStyle(b).fontSize);while(b.scrollWidth>w&&s>12){s--;b.style.fontSize=s+"px"}}}
-function fitLater(){if(!fitQ){fitQ=1;requestAnimationFrame(fitStats)}}
+function fitLater(){if(!fitQ){fitQ=1;setTimeout(fitStats,30)}}
 window.addEventListener("resize",fitLater);new MutationObserver(fitLater).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class"]});
 function isData(k){return k.indexOf('fx_')===0&&k!=='fx_log'&&k!=='fx_users'}
 function net(s){window.__offline=s==='off';var e=document.getElementById('netSt');if(!e)return;e.textContent={ok:'☁️',wait:'⏳',off:'⚠️'}[s]||'';e.title={ok:'كل التعديلات محفوظة على السيرفر',wait:'جاري الحفظ على السيرفر...',off:'مفيش نت – التعديلات محفوظة على الجهاز وهتتبعت أول ما النت يرجع'}[s]||''}
