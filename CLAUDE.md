@@ -26,6 +26,7 @@ The project is **live on Dokploy** with two environments. **Never push untested 
 ### How a deploy works
 - Dokploy clones the branch and builds `Dockerfile`: Alpine + nginx + PHP-FPM (`ondemand`, ~10-15MB idle). Only `index.html` and `api.php` are served.
 - **DB settings are env vars** set in the Dokploy app's Environment tab: `EAGLE_DB_HOST` (the DB's *Internal Host* from Dokploy), `EAGLE_DB_PORT=3306`, `EAGLE_DB_NAME`, `EAGLE_DB_USER`, `EAGLE_DB_PASS`. Never put passwords in the repo.
+- **Mail (admin password recovery)** is also env vars: `EAGLE_SMTP_HOST`, `EAGLE_SMTP_PORT` (465 SSL / 587 STARTTLS), `EAGLE_SMTP_USER`, `EAGLE_SMTP_PASS` (a Gmail **app password**), optional `EAGLE_SMTP_FROM`, `EAGLE_SMTP_NAME`. Without them the app works, but "نسيت الباسورد؟" answers `mail_off`.
 - On every container start, `docker/start.sh` runs `docker/migrate.php`: it waits for the DB, applies `mysql/schema.sql` (safe to repeat), then each new `mysql/0NN_name.sql` **once** (tracked in table `schema_migrations`). A good start logs `migrate: database ready`.
 - **Database changes = a new `mysql/0NN_name.sql` file** (e.g. `002_add_x.sql`). It reaches staging first, then production when merged to `main`. It must be safe for existing data.
 - Full click-by-click steps (Arabic) are in `DEPLOY.md`.
@@ -86,10 +87,18 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 
 ## Testing locally
 - MySQL 8.4 is installed on this machine at `C:\Program Files\MySQL\MySQL Server 8.4\bin` (no service). For a throwaway server: `mysqld --no-defaults --initialize-insecure --datadir=<temp>`, then run it on a spare port (e.g. 3317). Create a database (e.g. `eagle_staging`) and a user for it.
+- On a machine without MySQL or admin rights, use the portable MariaDB zip: `mariadb-install-db.exe --datadir=<temp>`, then `mysqld --datadir=<temp> --port=3317`. The winget PHP needs a small `php.ini` enabling `pdo_mysql`, `openssl`, `mbstring` (run with `php -c php.ini`).
+- Email recovery tests: `tests/fake_smtp.py` (fake SMTP on 127.0.0.1:2525) + `tests/test_reset.py` (32 API checks). See DOCUMENTATION.md §9.
 - Set the `EAGLE_DB_*` env vars, run `php docker/migrate.php mysql`, then `php -S 127.0.0.1:5511` and open `/index.html`. Delete the temp data folder when done.
+
+## Password recovery (2026-12-05)
+- Normal user forgot → the admin resets it from the Users page.
+- Admin forgot → "نسيت الباسورد؟" on the login screen → 6-digit code to the admin's linked email (drawer → 📧 إيميل استرجاع الباسورد). Migration `002_admin_email_reset.sql`, actions `forgot` / `forgot_reset` / `email_start` / `email_confirm` (DOCUMENTATION.md §6.3).
+- Last resort → `php /app/public/api.php reset-password <username> <new>` from the Dokploy container terminal.
 
 ## Current state (2026-11-30)
 - Moved from Supabase to MySQL + `api.php`, then to Docker on Dokploy.
 - **Staging is deployed and running** on Dokploy (`eagle-staging` + `eagle-staging-db`, branch `staging`). The container connects and the tables were created (`migrate: database ready`).
+- 2026-12-05: admin email recovery added on `staging` (tested locally); needs the `EAGLE_SMTP_*` env vars in Dokploy and a real Gmail test.
 - Not confirmed yet: the owner account on staging, a save surviving a refresh, and phones (PDF, WhatsApp, printing).
 - **Production is not created yet.** Next: finish testing staging → merge `staging` into `main` (after the owner's OK) → create `eagle-prod` + `eagle-db` with the real domain and HTTPS (`DEPLOY.md` §6). See DOCUMENTATION.md §11.

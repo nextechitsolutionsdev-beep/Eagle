@@ -3,7 +3,7 @@
 # EAGLE_DB_NAME, EAGLE_DB_USER, EAGLE_DB_PASS. Tables are created/updated on start (docker/migrate.php).
 FROM alpine:3.20
 
-RUN apk add --no-cache nginx php83 php83-fpm php83-pdo php83-pdo_mysql php83-mbstring php83-opcache \
+RUN apk add --no-cache nginx php83 php83-fpm php83-pdo php83-pdo_mysql php83-mbstring php83-opcache php83-openssl \
  && rm -f /etc/nginx/http.d/default.conf /etc/php83/php-fpm.d/www.conf
 
 COPY docker/nginx.conf   /etc/nginx/http.d/eagle.conf

@@ -108,9 +108,11 @@ All times are stored in **UTC**, and the API returns them as ISO strings ending 
 
 | Table | Purpose |
 |---|---|
-| `users` | name, username, `pw_hash` (bcrypt), role (`admin`/`user`), `pages` (JSON array), active |
+| `users` | name, username, `email` (recovery email, admins only, nullable, unique; added in `002`), `pw_hash` (bcrypt), role (`admin`/`user`), `pages` (JSON array), active |
+| `pw_resets` | "forgot password" codes (`002`): one row per user, SHA-256 of `uid:code`, expires after 15 min, `sent_at` (60s resend guard), `tries` (max 5) |
+| `email_codes` | codes that confirm a new recovery email before it's saved (`002`): same rules as `pw_resets` |
 | `sessions` | login sessions: only the **SHA-256 of the token** is stored. 30 days, sliding. Deleted when the user is stopped, deleted, or has their password reset |
-| `login_fails` | failed logins per IP: 10 failures → locked for 15 minutes |
+| `login_fails` | failed logins per IP: 10 failures → locked for 15 minutes. Also holds prefixed per-IP counters for recovery: `rs:` (code sends, 5 / 15 min) and `rc:` (code checks, 10 / 15 min) |
 | `kv` | one row per `fx_*` key: `value` (JSON text), `version`, `by_name` (last editor) |
 | `kv_audit` | technical log of every save: who, when, key, version, size |
 | `oplog` | readable operations log. The name and time are set by the server |
@@ -154,11 +156,24 @@ Defined in `key_readers($k)` / `key_writers($k)` at the top of `api.php`. The ad
 | `backups_list` / `backup_get` | admin | → `[{id,taken_at}]` / `{taken_at, data}` |
 | `users_list` | admin | → profiles |
 | `user_create` / `user_update` / `user_reset` / `user_delete` | admin | same fields as before |
+| `forgot` | anyone | `login` (username or email) → always `true`. Sends a 6-digit code only to an **active admin with a linked email**, at most once per 60s. `mail_off` (503) if SMTP isn't set, `locked` (429) after 5 sends per IP in 15 min, `mail_failed` (502) if SMTP refused |
+| `forgot_reset` | anyone | `login, code, password` → `{token}`. Wrong code → `bad_code` (the code dies after 5 tries; 10 checks per IP per 15 min). On success: new password, all the user's sessions deleted, signed in on this device |
+| `email_start` | admin | `email, password` (current password) → `'sent'` (confirmation code mailed) or `'removed'` if `email` is empty. Errors: `wrong_password`, `bad_email`, `email_taken`, `mail_off`, `too_soon` |
+| `email_confirm` | admin | `code` → the saved email, or `bad_code` |
 
-- Error codes: `unauthorized`, `stopped`, `forbidden`, `conflict`, `bad_login`, `locked`, `wrong_password`, `bad_username`, `short_password`, `username_taken`, `last_admin`, `self`, `not_found`, `bad_key`, `too_big`, `server_error`. The page translates them in `errAr()`.
+- Error codes: `unauthorized`, `stopped`, `forbidden`, `conflict`, `bad_login`, `locked`, `wrong_password`, `bad_username`, `short_password`, `username_taken`, `last_admin`, `self`, `not_found`, `bad_key`, `too_big`, `server_error`, `mail_off`, `mail_failed`, `bad_code`, `bad_email`, `email_taken`, `too_soon`. The page translates them in `errAr()`.
 - Usernames are `[a-z0-9._-]`, 2 to 40 characters. Passwords are at least 6 characters.
 - The API always prevents the system from being left without an active admin.
 - CLI: `php api.php backup` takes today's backup right away (optional).
+- CLI (last resort): `php api.php reset-password <username> <new>` sets a new password, re-activates the user and signs out their devices. Run it from the container terminal in Dokploy.
+
+### 6.3 Admin password recovery by email
+- Only admins can link an email: drawer → **📧 إيميل استرجاع الباسورد** → email + current password → a code arrives → type it → saved. Normal users don't get this; the admin resets their password from the Users page.
+- Login screen → **نسيت الباسورد؟** → username or email → the code arrives → code + new password → signed in.
+- Mail is sent by a small SMTP client inside `api.php` (`send_mail()`, no library). Settings are env vars (or `smtp_*` keys in `eagle-config.php`):
+  `EAGLE_SMTP_HOST`, `EAGLE_SMTP_PORT` (465 = SSL, 587 = STARTTLS), `EAGLE_SMTP_USER`, `EAGLE_SMTP_PASS`, optional `EAGLE_SMTP_FROM` (defaults to the user) and `EAGLE_SMTP_NAME`. Plain (unencrypted) SMTP is refused unless the host is localhost. For Gmail use an **app password** (needs 2-step verification on the sending account).
+- Without SMTP settings everything else works; the recovery buttons just show "إرسال الإيميل لسه مش متظبط على السيرفر".
+- The `forgot` reply is the same whether the account exists or not, so it can't be used to find usernames.
 
 ## 7. What the system has (ledgers and features)
 Unchanged by the move:
@@ -193,7 +208,10 @@ Against a throwaway MySQL 8.4 on the developer's machine. It was deleted afterwa
 - logout wipes the device;
 - no console errors besides the expected 409.
 
+**Admin email recovery (2026-12-05)**, against a throwaway MariaDB 11.4 + a fake SMTP server (`tests/fake_smtp.py`), script `tests/test_reset.py`, **32 checks, all passed**: linking (wrong password, bad email, too soon, wrong code, confirm), non-admins can't link and get no mail, forgot by username or email, the 60s resend guard, wrong code, short password, successful reset (old sessions die, code can't be reused, old password rejected), the code dies after 5 wrong tries, per-IP send lock, removing the email, and the CLI `reset-password`. The browser flow (link → log out → نسيت الباسورد → code → new password → signed in) was also checked.
+
 **Not tested yet:**
+- sending through real Gmail SMTP on the server;
 - building the Docker image and running it on Dokploy (no Docker on the dev machine);
 - PDF, WhatsApp and printing on phones;
 - a full journey through every ledger.
@@ -210,14 +228,16 @@ php -S 127.0.0.1:5510
 ```
 To test two users at the same time, open `localhost:5510` and `127.0.0.1:5510` (each has its own localStorage).
 
+**Testing email recovery locally** (no real mail): run `python tests/fake_smtp.py mails.jsonl` (listens on 127.0.0.1:2525 and writes each mail as a JSON line), and set `EAGLE_SMTP_HOST=127.0.0.1`, `EAGLE_SMTP_PORT=2525`, `EAGLE_SMTP_USER=sender@example.com`, `EAGLE_SMTP_PASS=x` before `php -S 127.0.0.1:5511`. Then, on a fresh empty database, `PHP=<php.exe> INI=<php.ini> APPDIR=<repo> python tests/test_reset.py mails.jsonl` (takes ~1 minute because of the 60s resend guard).
+On Windows without admin rights, the portable MariaDB zip works (`mariadb-install-db.exe --datadir=<temp>`, then `mysqld --datadir=<temp> --port=3317`), and the winget PHP needs a small `php.ini` that enables `pdo_mysql`, `openssl` and `mbstring`.
+
 ## 10. Known limits
 1. **Each ledger is saved as one block.** Two people editing the **same** ledger at the same time means the second has to refresh and redo their action. Nothing is lost.
 2. **Size:** all invoices live in one key (`fx_cl`). With thousands of invoices, saving and loading get slower.
 3. **The invoice number** (`next`) lives inside `fx_cl`. It's protected by the version check, but it isn't a standalone sequence.
 4. **Read permissions are wider than edit permissions** (see 6.1).
 5. **Before the owner account is created**, anyone who opens the link can create it. Create it right after upload.
-6. **Admin forgot their password:** another admin resets it. If no other admin exists, set a new hash in MySQL:
-   `php -r 'echo password_hash("NEW", PASSWORD_DEFAULT);'` → `UPDATE users SET pw_hash='…' WHERE username='…';`
+6. **Forgotten passwords:** a normal user → the admin resets it from the Users page. An admin → **نسيت الباسورد؟** with the email code (§6.3; needs a linked email + SMTP settings) or another admin. Last resort → `php api.php reset-password <username> <new>` from the container terminal in Dokploy.
 7. **Change notices arrive up to 10s late** (polling instead of a live connection).
 8. Fabric by the kilo vs cutting by the metre: there is no conversion.
 9. Old rows without a date don't show up in the period filter.
@@ -226,7 +246,7 @@ To test two users at the same time, open `localhost:5510` and `127.0.0.1:5510` (
 
 ### 11.1 Needed before employees use it
 1. ~~Deploy staging on Dokploy~~ (done 2026-11-30). Finish testing it, then merge `staging` → `main` and create production (`eagle-prod` + `eagle-db`, real domain + HTTPS) following `DEPLOY.md` §6.
-2. **Create the owner account straight after each deploy** (staging and production each have their own users).
+2. **Create the owner account straight after each deploy** (staging and production each have their own users). Then link the admin recovery email (drawer → 📧) after setting the `EAGLE_SMTP_*` env vars (`DEPLOY.md`).
 3. **Move the old data** with the backup file from the old version.
 4. **Full test** of every ledger on the employees' phones, especially PDF, WhatsApp and printing.
 5. A weekly **off-server copy** of the database (`mysqldump eagle > eagle.sql`, downloaded somewhere else), because the daily backups live on the same server.

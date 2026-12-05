@@ -3,3 +3,4 @@
 legacy
 *.md
 mysql/eagle-config.sample.php
+tests

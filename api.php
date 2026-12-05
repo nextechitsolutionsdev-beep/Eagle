@@ -5,7 +5,12 @@
 // Signed-in requests send the header  X-Eagle-Token: <token>
 // Reply: JSON. On error: {"error": "<code>"} with an HTTP status.
 //
-// CLI:  php api.php backup   → take today's backup now (optional, for cron)
+// CLI:  php api.php backup                            → take today's backup now (optional, for cron)
+//       php api.php reset-password <username> <new>   → last-resort password reset from the server terminal
+//
+// Admin password recovery by email needs SMTP settings (env vars, or smtp_* keys in eagle-config.php):
+//   EAGLE_SMTP_HOST, EAGLE_SMTP_PORT (465 = SSL, 587 = STARTTLS), EAGLE_SMTP_USER, EAGLE_SMTP_PASS,
+//   EAGLE_SMTP_FROM (defaults to the user), EAGLE_SMTP_NAME (defaults to "Eagle")
 
 declare(strict_types=1);
 
@@ -93,8 +98,103 @@ function user_out(array $u): array {
   return [
     'id' => (string)$u['id'], 'name' => $u['name'], 'username' => $u['username'], 'role' => $u['role'],
     'pages' => json_decode($u['pages'] ?: '[]', true) ?: [], 'active' => (bool)$u['active'],
+    'email' => $u['email'] ?? null,
     'created_at' => $u['created_at'] ?? null,
   ];
+}
+function clean_email($s): string { return strtolower(trim((string)$s)); }
+function valid_email(string $e): bool { return strlen($e) <= 190 && filter_var($e, FILTER_VALIDATE_EMAIL) !== false; }
+
+// simple per-IP lock-out, shared by login and the email codes. $kind keeps the counters apart.
+function ip_key(string $kind): string { return substr(($kind === '' ? '' : $kind . ':') . client_ip(), 0, 45); }
+function ip_locked(string $kind, int $max): bool {
+  $f = q('SELECT n, last_at > UTC_TIMESTAMP() - INTERVAL 15 MINUTE AS recent FROM login_fails WHERE ip = ?', [ip_key($kind)])->fetch();
+  return $f && $f['recent'] && (int)$f['n'] >= $max;
+}
+function ip_fail(string $kind): void {
+  q('INSERT INTO login_fails (ip, n, last_at) VALUES (?, 1, UTC_TIMESTAMP())
+     ON DUPLICATE KEY UPDATE n = IF(last_at > UTC_TIMESTAMP() - INTERVAL 15 MINUTE, n + 1, 1), last_at = UTC_TIMESTAMP()', [ip_key($kind)]);
+}
+
+// ───────────── email (plain SMTP, no extra libraries) ─────────────
+function smtp_cfg(): ?array {
+  global $CFG;
+  $g = function (string $k, string $d = '') use ($CFG): string {
+    $v = getenv('EAGLE_SMTP_' . strtoupper($k));
+    return (string)($v !== false && $v !== '' ? $v : ($CFG['smtp_' . $k] ?? $d));
+  };
+  $host = $g('host');
+  if ($host === '') return null;
+  $user = $g('user');
+  return ['host' => $host, 'port' => (int)($g('port') ?: '465'), 'user' => $user, 'pass' => $g('pass'),
+          'from' => $g('from') ?: $user, 'name' => $g('name') ?: 'Eagle'];
+}
+function send_mail(string $to, string $subject, string $text): bool {
+  $c = smtp_cfg();
+  if (!$c || !valid_email($to) || !valid_email($c['from'])) return false;
+  $ssl = $c['port'] === 465;
+  $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $c['host']]]);
+  $s = @stream_socket_client(($ssl ? 'ssl://' : 'tcp://') . $c['host'] . ':' . $c['port'], $en, $es, 15, STREAM_CLIENT_CONNECT, $ctx);
+  if (!$s) { error_log('eagle mail: connect failed: ' . $es); return false; }
+  stream_set_timeout($s, 20);
+  $read = function () use ($s): string {
+    $all = '';
+    while (($l = fgets($s, 2048)) !== false) { $all .= $l; if (strlen($l) < 4 || $l[3] === ' ') break; }
+    return $all;
+  };
+  // sends one line (never logged: it may hold the password) and checks the reply code
+  $cmd = function (?string $line, array $ok) use ($s, $read): string {
+    if ($line !== null) fwrite($s, $line . "\r\n");
+    $r = $read();
+    if (!in_array(substr($r, 0, 3), $ok, true)) throw new RuntimeException('smtp replied: ' . trim(substr($r, 0, 200)));
+    return $r;
+  };
+  try {
+    $cmd(null, ['220']);
+    $ehlo = $cmd('EHLO eagle', ['250']);
+    if (!$ssl) {
+      if (stripos($ehlo, 'STARTTLS') !== false) {
+        $cmd('STARTTLS', ['220']);
+        if (!stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT)) throw new RuntimeException('tls failed');
+        $cmd('EHLO eagle', ['250']);
+      } elseif (!in_array($c['host'], ['127.0.0.1', 'localhost'], true)) {
+        throw new RuntimeException('server has no STARTTLS; refusing to send the password in clear text');
+      }
+    }
+    if ($c['user'] !== '') {
+      $cmd('AUTH LOGIN', ['334']);
+      $cmd(base64_encode($c['user']), ['334']);
+      $cmd(base64_encode($c['pass']), ['235']);
+    }
+    $cmd('MAIL FROM:<' . $c['from'] . '>', ['250']);
+    $cmd('RCPT TO:<' . $to . '>', ['250', '251']);
+    $cmd('DATA', ['354']);
+    $b = fn(string $x): string => '=?UTF-8?B?' . base64_encode($x) . '?=';
+    $dom = substr(strrchr($c['from'], '@'), 1);
+    $msg = 'From: ' . $b($c['name']) . ' <' . $c['from'] . ">\r\n"
+         . 'To: <' . $to . ">\r\n"
+         . 'Subject: ' . $b($subject) . "\r\n"
+         . 'Date: ' . date('r') . "\r\n"
+         . 'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . $dom . ">\r\n"
+         . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+         . chunk_split(base64_encode($text));
+    $cmd($msg . '.', ['250']);
+    try { $cmd('QUIT', ['221']); } catch (Throwable $e) { /* the mail was already accepted */ }
+  } catch (Throwable $e) {
+    error_log('eagle mail: ' . $e->getMessage());
+    fclose($s);
+    return false;
+  }
+  fclose($s);
+  return true;
+}
+function code_hash(int $uid, string $code): string { return hash('sha256', $uid . ':' . $code); }
+function new_code(): string { return str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT); }
+// the active admin who owns this username or recovery email, or false
+function admin_by_login(string $login) {
+  $login = strtolower(trim($login));
+  if ($login === '') return false;
+  return q("SELECT * FROM users WHERE role = 'admin' AND active = 1 AND email IS NOT NULL AND (username = ? OR email = ?) LIMIT 1", [$login, $login])->fetch();
 }
 function clean_un($s): string { return strtolower(trim((string)$s)); }
 function valid_un(string $un): bool { return (bool)preg_match('/^[a-z0-9._-]{2,40}$/', $un); }
@@ -168,7 +268,16 @@ function maybe_backup(bool $force = false): void {
 // ───────────── CLI ─────────────
 if (PHP_SAPI === 'cli') {
   if (($argv[1] ?? '') === 'backup') { maybe_backup(true); echo "ok\n"; exit(0); }
-  echo "usage: php api.php backup\n"; exit(1);
+  if (($argv[1] ?? '') === 'reset-password') {
+    $un = clean_un($argv[2] ?? ''); $pw = (string)($argv[3] ?? '');
+    if (!valid_un($un) || strlen($pw) < 6) { echo "usage: php api.php reset-password <username> <new password, 6+ chars>\n"; exit(1); }
+    $u = q('SELECT id FROM users WHERE username = ?', [$un])->fetch();
+    if (!$u) { echo "no user named $un\n"; exit(1); }
+    q('UPDATE users SET pw_hash = ?, active = 1 WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+    q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
+    echo "ok: password changed for $un\n"; exit(0);
+  }
+  echo "usage: php api.php backup | php api.php reset-password <username> <new password>\n"; exit(1);
 }
 
 // ───────────── request ─────────────
@@ -217,6 +326,48 @@ try {
     out(['data' => ['token' => new_session((int)$u['id'])]]);
   }
 
+  // ── forgot password (admins with a confirmed recovery email only) ──
+  // step 1: send a 6-digit code. The reply is the same whether or not the account exists.
+  case 'forgot': {
+    if (!smtp_cfg()) fail('mail_off', 503);
+    if (ip_locked('rs', 5)) fail('locked', 429);
+    ip_fail('rs'); // at most 5 requests per 15 minutes from one place
+    $u = admin_by_login((string)($in['login'] ?? ''));
+    if ($u) {
+      $recent = q('SELECT sent_at > UTC_TIMESTAMP() - INTERVAL 60 SECOND FROM pw_resets WHERE user_id = ?', [$u['id']])->fetchColumn();
+      if (!$recent) {
+        $code = new_code();
+        q('INSERT INTO pw_resets (user_id, code_hash, expires_at, sent_at, tries) VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 15 MINUTE, UTC_TIMESTAMP(), 0)
+           ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash), expires_at = VALUES(expires_at), sent_at = VALUES(sent_at), tries = 0',
+          [$u['id'], code_hash((int)$u['id'], $code)]);
+        $ok = send_mail($u['email'], 'Eagle – كود تغيير الباسورد',
+          "أهلاً {$u['name']}،\n\nالكود بتاع تغيير باسورد Eagle:\n\n    $code\n\nالكود شغال 15 دقيقة بس.\n"
+          . "لو إنت مطلبتش تغيير الباسورد، تجاهل الرسالة دي، والباسورد بتاعك هيفضل زي ما هو.\n");
+        if (!$ok) { q('DELETE FROM pw_resets WHERE user_id = ?', [$u['id']]); fail('mail_failed', 502); }
+      }
+    }
+    out(['data' => true]);
+  }
+
+  // step 2: the code + a new password → password changed, other devices signed out, signed in here
+  case 'forgot_reset': {
+    if (ip_locked('rc', 10)) fail('locked', 429);
+    $code = (string)preg_replace('/\D/', '', (string)($in['code'] ?? '')); $pw = (string)($in['password'] ?? '');
+    if (strlen($pw) < 6) fail('short_password');
+    $u = admin_by_login((string)($in['login'] ?? ''));
+    $r = $u ? q('SELECT code_hash, tries, expires_at > UTC_TIMESTAMP() AS live FROM pw_resets WHERE user_id = ?', [$u['id']])->fetch() : false;
+    if (!$r || !$r['live'] || (int)$r['tries'] >= 5 || !hash_equals($r['code_hash'], code_hash((int)$u['id'], $code))) {
+      ip_fail('rc');
+      if ($r) q('UPDATE pw_resets SET tries = tries + 1 WHERE user_id = ?', [$u['id']]);
+      fail('bad_code', 400);
+    }
+    q('UPDATE users SET pw_hash = ? WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+    q('DELETE FROM pw_resets WHERE user_id = ?', [$u['id']]);
+    q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
+    q('DELETE FROM login_fails WHERE ip IN (?, ?)', [ip_key(''), ip_key('rc')]);
+    out(['data' => ['token' => new_session((int)$u['id'])]]);
+  }
+
   // ── signed in ──
   case 'me': {
     $me = current_user();
@@ -242,6 +393,47 @@ try {
     q('UPDATE users SET pw_hash = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $me['id']]);
     q('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$me['id'], $me['_tok']]); // sign out other devices
     out(['data' => true]);
+  }
+
+  // ── admin's recovery email: send a code to the new address, saved only after the code comes back ──
+  case 'email_start': {
+    $me = need_admin();
+    $email = clean_email($in['email'] ?? ''); $pw = (string)($in['password'] ?? '');
+    $h = q('SELECT pw_hash FROM users WHERE id = ?', [$me['id']])->fetchColumn();
+    if (!$h || !password_verify($pw, $h)) fail('wrong_password', 403);
+    if ($email === '') { // remove the recovery email
+      q('UPDATE users SET email = NULL WHERE id = ?', [$me['id']]);
+      q('DELETE FROM email_codes WHERE user_id = ?', [$me['id']]);
+      out(['data' => 'removed']);
+    }
+    if (!valid_email($email)) fail('bad_email');
+    if (q('SELECT 1 FROM users WHERE email = ? AND id <> ?', [$email, $me['id']])->fetchColumn()) fail('email_taken', 409);
+    if (!smtp_cfg()) fail('mail_off', 503);
+    if (q('SELECT sent_at > UTC_TIMESTAMP() - INTERVAL 60 SECOND FROM email_codes WHERE user_id = ?', [$me['id']])->fetchColumn()) fail('too_soon', 429);
+    $code = new_code();
+    q('INSERT INTO email_codes (user_id, email, code_hash, expires_at, sent_at, tries) VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL 15 MINUTE, UTC_TIMESTAMP(), 0)
+       ON DUPLICATE KEY UPDATE email = VALUES(email), code_hash = VALUES(code_hash), expires_at = VALUES(expires_at), sent_at = VALUES(sent_at), tries = 0',
+      [$me['id'], $email, code_hash((int)$me['id'], $code)]);
+    $ok = send_mail($email, 'Eagle – تأكيد إيميل الاسترجاع',
+      "أهلاً {$me['name']}،\n\nالكود بتاع تأكيد إيميل الاسترجاع في Eagle:\n\n    $code\n\n"
+      . "اكتبه في السيستم عشان نربط الإيميل ده بحسابك. الكود شغال 15 دقيقة.\n"
+      . "لو الطلب ده مش منك، تجاهل الرسالة دي.\n");
+    if (!$ok) { q('DELETE FROM email_codes WHERE user_id = ?', [$me['id']]); fail('mail_failed', 502); }
+    out(['data' => 'sent']);
+  }
+
+  case 'email_confirm': {
+    $me = need_admin();
+    $code = (string)preg_replace('/\D/', '', (string)($in['code'] ?? ''));
+    $r = q('SELECT email, code_hash, tries, expires_at > UTC_TIMESTAMP() AS live FROM email_codes WHERE user_id = ?', [$me['id']])->fetch();
+    if (!$r || !$r['live'] || (int)$r['tries'] >= 5 || !hash_equals($r['code_hash'], code_hash((int)$me['id'], $code))) {
+      if ($r) q('UPDATE email_codes SET tries = tries + 1 WHERE user_id = ?', [$me['id']]);
+      fail('bad_code', 400);
+    }
+    try { q('UPDATE users SET email = ? WHERE id = ?', [$r['email'], $me['id']]); }
+    catch (PDOException $e) { if ($e->getCode() === '23000') fail('email_taken', 409); throw $e; }
+    q('DELETE FROM email_codes WHERE user_id = ?', [$me['id']]);
+    out(['data' => $r['email']]);
   }
 
   case 'kv_all': {
