@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.12">
+<meta name="eagle-build" content="2026-12-05.13">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <script>/* light/dark chosen on this device (side menu); no choice = follow the phone */try{var t=localStorage.getItem("eagle_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
@@ -80,6 +80,7 @@ body.locked header,body.locked .wrap{display:none}
 body.nonadmin .adm{display:none!important}
 #drawer a[role=button]{cursor:pointer}
 .sec{display:none}.sec.show{display:block}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--bd)}.card h2+.srow{border-top:0;padding-top:0}.srow small{display:block;color:var(--mu);font-size:14px}.srow select{width:auto;min-width:130px}.srow .edit{margin:0;white-space:nowrap}
 /* keyboard focus: one clear ring everywhere; fields also get a blue border */
 :focus-visible{outline:3px solid var(--pr);outline-offset:2px}
 input:focus-visible,select:focus-visible{outline:2px solid var(--pr);outline-offset:0;border-color:var(--pr)}
@@ -115,7 +116,7 @@ button:disabled,input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
 <a href="#users" data-p="users">🔐 المستخدمين والصلاحيات</a>
 <a href="#backup" data-p="backup">💾 النسخ الاحتياطي</a>
 <a href="#log" data-p="log">📜 سجل العمليات</a>
-<div style="margin-top:16px;border-top:1px solid var(--bd);padding-top:8px"><a role="button" id="themeBtn">🌙 الوضع الغامق</a><a role="button" id="chgPw">🔑 تغيير الباسورد</a><a role="button" id="recMail" class="adm">📧 إيميل استرجاع الباسورد</a><a role="button" id="logout">🚪 تسجيل الخروج</a><div class="note" id="syncNote"></div></div>
+<div style="margin-top:16px;border-top:1px solid var(--bd);padding-top:8px"><a href="#settings" data-p="settings">⚙️ الإعدادات</a><a role="button" id="logout">🚪 تسجيل الخروج</a><div class="note" id="syncNote"></div></div>
 </nav>
 
 <div class="wrap">
@@ -180,6 +181,11 @@ button:disabled,input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
 <section class="sec" id="s-users"></section>
 <section class="sec" id="s-backup"></section>
 <section class="sec" id="s-log"></section>
+<section class="sec" id="s-settings">
+<h1>⚙️ الإعدادات</h1>
+<div class="card"><h2>المظهر</h2><div class="srow"><div>الشكل<small>فاتح أو غامق، على الجهاز ده بس</small></div><select id="set-theme" aria-label="الشكل"><option value="">زي الموبايل</option><option value="light">فاتح</option><option value="dark">غامق</option></select></div></div>
+<div class="card"><h2>الحساب</h2><div class="srow"><div>الحساب<small id="set-who"></small></div></div><div class="srow"><div>الباسورد<small>غيّر الباسورد بتاعك</small></div><button class="edit" id="chgPw">🔑 تغيير</button></div><div class="srow adm"><div>إيميل استرجاع الباسورد<small id="set-mail">لو نسيت الباسورد يوصلك كود عليه</small></div><button class="edit" id="recMail">📧 ربط / تغيير</button></div></div>
+</section>
 <section class="sec" id="s-soon">
 <h1 id="soonT"></h1>
 <div class="card empty">الدفتر ده هنبنيه في الخطوة الجاية 🚧</div>
@@ -239,7 +245,7 @@ $('bars').innerHTML=names.length?names.map(function(n){return '<div class="bar">
 var C=251.33,pm=tot?m/tot:0,a=pm*C;
 $('donut').innerHTML='<circle cx="60" cy="60" r="40" fill="none" stroke="'+(tot?'#e0a526':'#3a4352')+'" stroke-width="20"/><circle cx="60" cy="60" r="40" fill="none" stroke="#1f6feb" stroke-width="20" stroke-dasharray="'+a+' '+(C-a)+'" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" font-size="18" font-weight="bold" fill="currentColor">'+Math.round(pm*100)+'%</text>'}
 
-var PAGES=['dashboard','suppliers','inventory','accessories','printing','expenses','clients','cutting','accounts','costs','supaccts','users','backup','log'],ledgers={};
+var PAGES=['dashboard','settings','suppliers','inventory','accessories','printing','expenses','clients','cutting','accounts','costs','supaccts','users','backup','log'],ledgers={};
 function ledgerSum(id){var s=0;load('fx_'+id).forEach(function(r){s+=r.total});return s}
 function invRender(){var g={};rows.forEach(function(r){var k=r.type+'|'+r.unit;g[k]=g[k]||{type:r.type,unit:r.unit,q:0,v:0,u:0};g[k].q+=r.qty;g[k].v+=r.total});
 CT.rows.forEach(function(r){if(!r.x&&r.f&&r.mt>0){var un=r.u||'متر',k=r.f+'|'+un;g[k]=g[k]||{type:r.f,unit:un,q:0,v:0,u:0};g[k].u+=r.mt}});
@@ -571,7 +577,7 @@ function fn(action,body){if(!window.__api)return Promise.reject(new Error('netwo
 function pm(p){return {id:p.id,name:p.name,un:p.username,role:p.role,pages:p.pages||[],active:p.active!==false,email:p.email||''}}
 function busyBtn(b,on){if(b){b.disabled=on;b.style.opacity=on?'.6':''}}
 function isAdmin(){return !!ME&&ME.role==='admin'}
-function can(p){if(!ME)return false;if(p==='dashboard'||ME.role==='admin')return true;if(ADMIN_ONLY.indexOf(p)>=0)return false;return (ME.pages||[]).indexOf(p)>=0}
+function can(p){if(!ME)return false;if(p==='dashboard'||p==='settings'||ME.role==='admin')return true;if(ADMIN_ONLY.indexOf(p)>=0)return false;return (ME.pages||[]).indexOf(p)>=0}
 function rnd(){return Math.random().toString(36).slice(2,10)}
 function adminsCount(){return USERS.filter(function(x){return x.role==='admin'&&x.active!==false}).length}
 function showAuth(){ME=null;document.body.classList.add('locked');var a=$('auth'),f=function(i,l,x){return '<label>'+l+'</label><input id="'+i+'" '+(x||'')+' style="margin-bottom:10px">'},setup=!!window.__needsSetup;a.style.display='block';
@@ -603,9 +609,9 @@ if(t.id==='umodal'||d.uc!==undefined){umClose();return}
 if(t.id==='pw-save'){var o=$('pw-o').value,n1=$('pw-n').value,n2=$('pw-n2').value,er=$('pw-err');if(n1.length<6){er.textContent=errAr('short_password');return}if(n1!==n2){er.textContent='الباسوردين مش متطابقين';return}er.textContent='جاري الحفظ...';busyBtn(t,true);
 window.__api('change_pw',{old:o,'new':n1}).then(function(){busyBtn(t,false);logA('المستخدمين','غيّر باسورده',1,ME.name);umClose();alert('تم تغيير الباسورد')}).catch(function(x){busyBtn(t,false);er.textContent=errAr(x&&x.message)});return}
 if(t.id==='em-send'||t.id==='em-remove'){var rm=t.id==='em-remove',em=rm?'':$('em-e').value.trim().toLowerCase(),ep=$('em-p').value,ee=$('em-err');if(!rm&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ee.textContent=errAr('bad_email');return}if(!ep){ee.textContent='اكتب الباسورد الحالي للتأكيد';return}if(rm&&!confirm('متأكد؟ من غير إيميل مش هتقدر تسترجع الباسورد لو نسيته.'))return;ee.textContent=rm?'جاري الحذف...':'جاري الإرسال...';busyBtn(t,true);
-window.__api('email_start',{email:em,password:ep}).then(function(r){busyBtn(t,false);ee.textContent='';if(r==='removed'){ME.email='';logA('المستخدمين','شال إيميل الاسترجاع',1,ME.name);umClose();alert('اتشال الإيميل');return}$('em-s1').style.display='none';$('em-s2').style.display='block';$('em-c').focus()},function(x){busyBtn(t,false);ee.textContent=errAr(x&&x.message)});return}
+window.__api('email_start',{email:em,password:ep}).then(function(r){busyBtn(t,false);ee.textContent='';if(r==='removed'){ME.email='';stgRender();logA('المستخدمين','شال إيميل الاسترجاع',1,ME.name);umClose();alert('اتشال الإيميل');return}$('em-s1').style.display='none';$('em-s2').style.display='block';$('em-c').focus()},function(x){busyBtn(t,false);ee.textContent=errAr(x&&x.message)});return}
 if(t.id==='em-confirm'){var ec=$('em-c').value.replace(/\D/g,''),ee2=$('em-err');if(ec.length!==6){ee2.textContent='اكتب الكود اللي وصلك (6 أرقام)';return}busyBtn(t,true);
-window.__api('email_confirm',{code:ec}).then(function(r){ME.email=r;try{var m=JSON.parse(localStorage.getItem('eagle_me')||'{}');m.email=r;localStorage.setItem('eagle_me',JSON.stringify(m))}catch(x){}logA('المستخدمين','ربط إيميل الاسترجاع',1,ME.name);umClose();alert('تمام ✅ الإيميل اتربط بحسابك: '+r)},function(x){busyBtn(t,false);ee2.textContent=errAr(x&&x.message)});return}
+window.__api('email_confirm',{code:ec}).then(function(r){ME.email=r;stgRender();try{var m=JSON.parse(localStorage.getItem('eagle_me')||'{}');m.email=r;localStorage.setItem('eagle_me',JSON.stringify(m))}catch(x){}logA('المستخدمين','ربط إيميل الاسترجاع',1,ME.name);umClose();alert('تمام ✅ الإيميل اتربط بحسابك: '+r)},function(x){busyBtn(t,false);ee2.textContent=errAr(x&&x.message)});return}
 if(t.id==='ue-save'){var u=USERS.filter(function(x){return x.id===usEd})[0];if(!u)return;var ad=$('ue-ad').checked,nm=$('ue-n').value.trim();if(!nm){alert('اكتب الاسم');return}if(u.role==='admin'&&!ad&&adminsCount()<=1){alert(errAr('last_admin'));return}var pg=ad?[]:[].slice.call(document.querySelectorAll('#umodal .up:checked')).map(function(c){return c.value});busyBtn(t,true);
 fn('update',{id:u.id,name:nm,role:ad?'admin':'user',pages:pg}).then(function(){logA('المستخدمين','عدّل صلاحيات',1,nm);umClose();if(u.id===ME.id){location.reload();return}usRender()},function(x){busyBtn(t,false);alert(errAr(x.message))});return}
 if(t.id==='ur-save'){var u2=USERS.filter(function(x){return x.id===usEd})[0],p1=$('ur-p').value;if(!u2)return;if(p1.length<6){alert(errAr('short_password'));return}busyBtn(t,true);
@@ -688,6 +694,7 @@ function alBuild(){var h=$('s-inventory').querySelector('h1');h.insertAdjacentHT
 var names={inventory:'📦 دفتر المخزن',production:'🧵 دفتر الإنتاج',workers:'👷 دفتر العمال',sales:'💰 دفتر المبيعات',users:'🔐 المستخدمين والصلاحيات'};
 function toggle(o){$('drawer').classList.toggle('open',o);$('ov').style.display=o?'block':'none'}
 $('burger').onclick=function(){toggle(!$('drawer').classList.contains('open'))};$('ov').onclick=function(){toggle(false)};
+function stgRender(){$("set-who").textContent=ME.name+" — "+(ME.username||"")+" — "+(ME.role==="admin"?"أدمن":"موظف");$("set-mail").textContent=ME.email?("مربوط: "+ME.email):"لسه مش مربوط. لو نسيت الباسورد يوصلك كود عليه";$("set-theme").value=document.documentElement.getAttribute("data-theme")||""}
 function route(){if(!ME)return;
 var p=(location.hash||'#dashboard').slice(1);
 if(PAGES.indexOf(p)<0&&!names[p])p='dashboard';
@@ -695,7 +702,7 @@ if(!can(p))p='dashboard';
 PAGES.concat(['soon']).forEach(function(s){$('s-'+s).classList.remove('show')});
 var s=PAGES.indexOf(p)>=0?p:'soon';$('s-'+s).classList.add('show');
 if(s==='soon')$('soonT').textContent=names[p];
-fillLists();if(p==='dashboard'){dash();dashExtra()}if(p==='suppliers')render();if(p==='inventory')invRender();if(ledgers[p])ledgers[p].render();if(p==='expenses')exRender();if(p==='clients')clRender();if(p==='cutting')ctRender();if(p==='accounts')acRender();if(p==='costs')cpRender();if(p==='supaccts')saRender();if(p==='users')usRender();if(p==='backup')bkRender();if(p==='log')lgRender();
+fillLists();if(p==='dashboard'){dash();dashExtra()}if(p==='suppliers')render();if(p==='inventory')invRender();if(ledgers[p])ledgers[p].render();if(p==='expenses')exRender();if(p==='clients')clRender();if(p==='cutting')ctRender();if(p==='accounts')acRender();if(p==='costs')cpRender();if(p==='supaccts')saRender();if(p==='users')usRender();if(p==='backup')bkRender();if(p==='log')lgRender();if(p==='settings')stgRender();
 Array.prototype.forEach.call(document.querySelectorAll('#drawer a'),function(a){a.classList.toggle('on',a.getAttribute('data-p')===p)});
 toggle(false);window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
@@ -724,10 +731,7 @@ var VER=J('eagle_ver',{}),DIRTY=J('eagle_dirty',{}),STALE={},SEEN={},busy=false,
 function keep(){try{localStorage.setItem('eagle_ver',JSON.stringify(VER));localStorage.setItem('eagle_dirty',JSON.stringify(DIRTY))}catch(e){}}
 /* big numbers never wrap: shrink each .stat number until it fits its card */
 var fitQ=0;function fitStats(){fitQ=0;var a=document.querySelectorAll(".stat b");for(var i=0;i<a.length;i++){var b=a[i],w=b.clientWidth;if(!w)continue;b.style.fontSize="";var s=parseFloat(getComputedStyle(b).fontSize);while(b.scrollWidth>w&&s>12){s--;b.style.fontSize=s+"px"}}}
-function thNow(){return document.documentElement.getAttribute("data-theme")||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}
-function thLbl(){var b=document.getElementById("themeBtn");if(b)b.textContent=thNow()==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الغامق"}
-thLbl();if(window.matchMedia){var thMq=matchMedia("(prefers-color-scheme: dark)");if(thMq.addEventListener)thMq.addEventListener("change",thLbl)}
-document.getElementById("themeBtn").onclick=function(){var d=thNow()==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",d);try{localStorage.setItem("eagle_theme",d)}catch(e){}thLbl()};
+document.getElementById("set-theme").onchange=function(){var d=this.value;if(d)document.documentElement.setAttribute("data-theme",d);else document.documentElement.removeAttribute("data-theme");try{if(d)localStorage.setItem("eagle_theme",d);else localStorage.removeItem("eagle_theme")}catch(e){}};
 function fitLater(){if(!fitQ){fitQ=1;setTimeout(fitStats,30)}}
 window.addEventListener("resize",fitLater);new MutationObserver(fitLater).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class"]});
 function isData(k){return k.indexOf('fx_')===0&&k!=='fx_log'&&k!=='fx_users'}
