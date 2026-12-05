@@ -17,3 +17,8 @@ desktop.ini
 *.dump
 Eagle-backup-*.json
 Eagle-server-backup-*.json
+
+# files downloaded while testing in the browser
+Eagle-*.pdf
+Eagle-*.csv
+eagle-backup*.json
