@@ -170,7 +170,7 @@ Defined in `key_readers($k)` / `key_writers($k)` at the top of `api.php`. The ad
 - CLI (last resort): `php api.php reset-password <username> <new>` sets a new password, re-activates the user and signs out their devices. Run it from the container terminal in Dokploy.
 
 ### 6.3 Admin password recovery by email
-- Only admins can link an email: drawer → **📧 إيميل استرجاع الباسورد** → email + current password → a code arrives → type it → saved. Normal users don't get this; the admin resets their password from the Users page.
+- Only admins can link an email: ⚙️ **الإعدادات** → **📧 إيميل استرجاع الباسورد** → email + current password → a code arrives → type it → saved. Normal users don't get this; the admin resets their password from the Users page.
 - Login screen → **نسيت الباسورد؟** → username or email → the code arrives → code + new password → signed in.
 - Mail is sent by a small SMTP client inside `api.php` (`send_mail()`, no library). Settings are env vars (or `smtp_*` keys in `eagle-config.php`):
   `EAGLE_SMTP_HOST`, `EAGLE_SMTP_PORT` (465 = SSL, 587 = STARTTLS), `EAGLE_SMTP_USER`, `EAGLE_SMTP_PASS`, optional `EAGLE_SMTP_FROM` (defaults to the user) and `EAGLE_SMTP_NAME`. Plain (unencrypted) SMTP is refused unless the host is localhost. For Gmail use an **app password** (needs 2-step verification on the sending account).
@@ -190,6 +190,19 @@ Unchanged by the move:
 8. **Supplier accounts** `#supaccts`.
 9. **Profits** `#accounts` (owner only).
 10. **Administration:** users and permissions, backup (JSON + CSV + server copies), operations log, dashboard.
+11. **Settings** `#settings` (everyone): light/dark per device, change own password, admin recovery email.
+12. **Assistant "عايز تعمل إيه؟"** (floating 💬 button; branch `feature/assistant`, see 7.1).
+
+### 7.1 The assistant (phase 1, no AI)
+A floating **💬 مساعد** button opens a small panel. The user types what they want ("فاتورة", "مرتجع", "باسورد"...). The assistant opens the right page and highlights the right button with a short tip.
+- **Its only knowledge is `AS_GUIDE`** inside `__main` in `index.html`, one entry per thing a user can do: `{page, title, words, tab?, target?, hint, admin?}`.
+  - `page` must be in `PAGES`. An entry with an unknown page is dropped at start with a console warning, so the assistant can never open a page that does not exist.
+  - `tab` is clicked first (e.g. `#s-clients .tabs [data-c="0"]`). `target` is highlighted; if it is missing or hidden, the page title is highlighted and the tip says the button isn't shown. `admin:1` marks an admin-only item inside a page everyone can open.
+- **Search:** `asNorm()` unifies Arabic letters (أ/إ/آ→ا, ة→ه, ى→ي, no tashkeel, drops a leading ال), then `asFind()` scores `words` and `title`.
+- **Permissions:** `asOk(e)` = `can(page)` (plus admin for `admin:1`). If the best match is not allowed, the reply is "الحاجة دي في صفحة مش مسموحالك…" with **no page name and no button**. Quick chips list only allowed items. `route()` and the PHP permissions still apply as before.
+- **No data, no server:** it only changes `location.hash`, clicks a tab and adds a CSS highlight. No `save()`, no API call, no AI, nothing sent anywhere. Hidden on the login screen and when printing.
+- **Adding an entry:** append to `AS_GUIDE` with an existing page and a real element id, then try it in the panel. A new page or main button should get an entry.
+- Phase 2 (AI through `api.php`, a daily limit, the guide filtered by permissions in PHP) is planned in ClickUp ("AI Assistant - Eagle") and not built.
 
 ## 8. Tests done for the MySQL version (2026-11-30)
 Against a throwaway MySQL 8.4 on the developer's machine. It was deleted afterwards.
@@ -255,7 +268,7 @@ On Windows without admin rights, the portable MariaDB zip works (`mariadb-instal
 
 ### 11.1 Needed before employees use it
 1. ~~Deploy staging on Dokploy~~ (done 2026-11-30). Finish testing it, then merge `staging` → `main` and create production (`eagle-prod` + `eagle-db`, real domain + HTTPS) following `DEPLOY.md` §6.
-2. **Create the owner account straight after each deploy** (staging and production each have their own users). Then link the admin recovery email (drawer → 📧) after setting the `EAGLE_SMTP_*` env vars (`DEPLOY.md`).
+2. **Create the owner account straight after each deploy** (staging and production each have their own users). Then link the admin recovery email (⚙️ الإعدادات → 📧) after setting the `EAGLE_SMTP_*` env vars (`DEPLOY.md`).
 3. **Move the old data** with the backup file from the old version.
 4. **Full test** of every ledger on the employees' phones, especially PDF, WhatsApp and printing.
 5. A weekly **off-server copy** of the database (`mysqldump eagle > eagle.sql`, downloaded somewhere else), because the daily backups live on the same server.

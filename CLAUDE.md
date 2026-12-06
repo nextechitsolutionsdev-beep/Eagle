@@ -68,6 +68,7 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 8. Each ledger has `xxBuild()` (once) and `xxRender()` (on every open). The router uses `location.hash` and `route()`.
 9. The operations log is written with `logA(w,a,n,d)` → `log_add` (the server stamps the name and time).
 10. Daily backup: taken by the first `me` call after 03:00 Cairo time, kept 30 days. No cron.
+11. Assistant "عايز تعمل إيه؟" (branch `feature/assistant`): its only knowledge is `AS_GUIDE` in `__main`. It opens allowed pages and highlights a button; it never saves or calls the API. **A new page or main button should get an `AS_GUIDE` entry.** See DOCUMENTATION.md §7.1.
 
 ## Important rules
 - **Don't add a framework, a build step, or an always-running process** unless the owner asks. Keep ES5 `var` in one HTML file and plain PHP in one API file.
@@ -95,7 +96,7 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 
 ## Password recovery (2026-12-05)
 - Normal user forgot → the admin resets it from the Users page.
-- Admin forgot → "نسيت الباسورد؟" on the login screen → 6-digit code to the admin's linked email (drawer → 📧 إيميل استرجاع الباسورد). Migration `002_admin_email_reset.sql`, actions `forgot` / `forgot_reset` / `email_start` / `email_confirm` (DOCUMENTATION.md §6.3).
+- Admin forgot → "نسيت الباسورد؟" on the login screen → 6-digit code to the admin's linked email (⚙️ الإعدادات → 📧 إيميل استرجاع الباسورد). Migration `002_admin_email_reset.sql`, actions `forgot` / `forgot_reset` / `email_start` / `email_confirm` (DOCUMENTATION.md §6.3).
 - Last resort → `php /app/public/api.php reset-password <username> <new>` from the Dokploy container terminal.
 
 ## Current state (2026-11-30)

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-05.14">
+<meta name="eagle-build" content="2026-12-06.1-assistant">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <script>/* light/dark chosen on this device (side menu); no choice = follow the phone */try{var t=localStorage.getItem("eagle_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
@@ -28,7 +28,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:va
 #drawer a{display:flex;justify-content:space-between;align-items:center;padding:14px 12px;border-radius:10px;color:var(--tx);text-decoration:none;font-size:19px}
 #drawer a.on{background:var(--ok);color:var(--pr);font-weight:bold}
 #drawer a small{color:var(--mu);font-size:13px}
-.wrap{max-width:1000px;margin:0 auto;padding:16px}
+.wrap{max-width:1000px;margin:0 auto;padding:16px 16px 96px}
 h1{font-size:26px;margin:8px 0 16px}
 h2{font-size:20px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:16px}
@@ -86,6 +86,22 @@ body.nonadmin .adm{display:none!important}
 input:focus-visible,select:focus-visible{outline:2px solid var(--pr);outline-offset:0;border-color:var(--pr)}
 header :focus-visible{outline-color:var(--gd)}
 button:disabled,input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
+/* assistant */
+#as-fab{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:35;background:var(--prb);color:var(--prt);border-radius:28px;padding:12px 18px;min-height:52px;font-weight:bold;font-size:17px;box-shadow:0 4px 14px #0004}
+#as-panel{position:fixed;left:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:45;width:370px;max-width:calc(100vw - 32px);max-height:70vh;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:16px;box-shadow:0 10px 30px #0005;display:flex;flex-direction:column}
+#as-panel[hidden]{display:none}
+.as-head{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 14px;border-bottom:1px solid var(--bd);font-size:18px}.as-head button{background:transparent;color:var(--mu);min-height:44px;min-width:44px;padding:8px}
+#as-log{overflow-y:auto;padding:12px 14px;flex:1;display:flex;flex-direction:column;gap:8px;min-height:60px}
+.as-m{max-width:90%;padding:8px 12px;border-radius:12px;font-size:16px;line-height:1.5}.as-b{align-self:flex-start;background:var(--bg);border:1px solid var(--bd)}.as-u{align-self:flex-end;background:var(--ok)}
+.as-go{display:block;width:100%;text-align:right;background:var(--card);color:var(--pr);border:1px solid var(--pr);margin-top:6px;padding:8px 12px;min-height:44px;font-size:16px}
+#as-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px;max-height:150px;overflow-y:auto}.as-chip{background:var(--ok);color:var(--tx);border:1px solid var(--pr);border-radius:22px;padding:8px 14px;min-height:44px;font-size:15px}
+#as-form{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--bd)}#as-form input{flex:1;min-width:0}#as-form button{background:var(--prb);color:var(--prt);font-weight:bold;padding:12px 16px}
+.as-hl{outline:3px solid var(--gdt)!important;outline-offset:3px;animation:asPulse 1.2s ease-in-out 4}
+@keyframes asPulse{50%{box-shadow:0 0 0 8px rgba(224,165,38,.35)}}
+.as-tip{position:absolute;z-index:44;background:var(--hd);color:#fff;border:1px solid var(--gd);padding:10px 12px;border-radius:10px;font-size:15px;line-height:1.5;box-shadow:0 6px 18px #0005}
+@media (max-width:600px){#as-panel{left:0;right:0;bottom:0;width:auto;max-width:none;border-radius:16px 16px 0 0;max-height:80vh;padding-bottom:env(safe-area-inset-bottom,0px)}}
+body.locked #as-fab,body.locked #as-panel,body.locked .as-tip{display:none!important}
+@media print{#as-fab,#as-panel,.as-tip{display:none!important}}
 </style>
 </head>
 <body>
@@ -694,6 +710,69 @@ function alBuild(){var h=$('s-inventory').querySelector('h1');h.insertAdjacentHT
 var names={inventory:'📦 دفتر المخزن',production:'🧵 دفتر الإنتاج',workers:'👷 دفتر العمال',sales:'💰 دفتر المبيعات',users:'🔐 المستخدمين والصلاحيات'};
 function toggle(o){$('drawer').classList.toggle('open',o);$('ov').style.display=o?'block':'none'}
 $('burger').onclick=function(){toggle(!$('drawer').classList.contains('open'))};$('ov').onclick=function(){toggle(false)};
+/* ===== Assistant "عايز تعمل إيه؟" (phase 1: no AI, no server calls, no data changes) =====
+   AS_GUIDE is the only thing it knows. Each entry: page (must be in PAGES), title, words (search words),
+   tab (optional selector clicked first), target (optional selector to highlight), hint, admin (admin-only item).
+   To add an entry: append here; a page missing from PAGES is dropped at start with a console warning. */
+var AS_GUIDE=[
+{page:'dashboard',title:'لوحة التحكم (الملخص)',words:['رئيسيه','ملخص','داشبورد','لوحه التحكم','الاجمالي','الصفحه الرئيسيه'],hint:'هنا ملخص سريع لكل حاجة في المصنع.'},
+{page:'settings',title:'تغيير الباسورد بتاعي',words:['باسورد','الباسورد','كلمه السر','كلمه المرور','باسوورد','password','غير الباسورد'],target:'#chgPw',hint:'دوس "تغيير" واكتب الباسورد القديم والجديد.'},
+{page:'settings',title:'الوضع الفاتح أو الغامق',words:['غامق','فاتح','ليلي','دارك','مظهر','الوان','ثيم','الشكل'],target:'#set-theme',hint:'اختار الشكل اللي يريحك. ده للجهاز ده بس.'},
+{page:'settings',title:'إيميل استرجاع الباسورد',words:['ايميل','استرجاع','نسيت الباسورد','جيميل','بريد'],target:'#recMail',hint:'اربط إيميلك، ولو نسيت الباسورد يوصلك كود عليه.',admin:1},
+{page:'suppliers',title:'تسجيل مشتريات خامات من مورد',words:['مورد','موردين','خامه','خامات','قماش','اشتريت','مشتريات','دفتر الموردين'],target:'#addBtn',hint:'املا بيانات الخامة فوق، وبعدين دوس "إضافة للدفتر".'},
+{page:'inventory',title:'المخزن والكميات المتاحة',words:['مخزن','مخزون','المتاح','كميه','رصيد','جرد','دفتر المخزن'],hint:'هنا الخامات والمنتجات الجاهزة والكميات المتاحة.'},
+{page:'inventory',title:'إضافة منتج جاهز للمخزن بالإيد',words:['منتج جاهز','منتجات جاهزه','اضافه للمخزن','قطع جاهزه','بضاعه جاهزه'],target:'#st-add',hint:'اكتب القطعة والموديل واللون والعدد، وبعدين دوس هنا.'},
+{page:'inventory',title:'تنبيه لما المخزون يقل',words:['تنبيه','نقص','قرب يخلص','حد ادني','نبهني'],target:'#al-f',hint:'اكتب الرقم اللي عايز تتنبه لما الكمية تقل عنه.'},
+{page:'accessories',title:'تسجيل إكسسوارات',words:['اكسسوار','اكسسوارات','زراير','سوست','خيط','ليبل','تيكت'],target:'#accessories-add',hint:'املا البيانات، وبعدين دوس "إضافة للدفتر".'},
+{page:'printing',title:'تسجيل شغل طباعة على القماش',words:['دفتر الطباعه','مطبعه','سلك سكرين','تطريز','طباعه علي','شغل طباعه'],target:'#printing-add',hint:'املا البيانات، وبعدين دوس "إضافة للدفتر".'},
+{page:'expenses',title:'أجور العمال والسلف والخصومات',words:['اجر','اجور','مرتب','مرتبات','عامل','عمال','سلفه','سلف','خصم','يوميه'],tab:'#s-expenses .tabs [data-t="0"]',target:'#ex-wadd',hint:'اختار العامل واكتب المبلغ، وبعدين دوس "إضافة".'},
+{page:'expenses',title:'مصاريف المكان (إيجار، كهربا...)',words:['مصاريف','مصروف','مصروفات','ايجار','كهربا','كهرباء','مياه','انترنت','مصاريف المكان'],tab:'#s-expenses .tabs [data-t="1"]',target:'#ex-padd',hint:'اكتب البند والمبلغ، وبعدين دوس "إضافة".'},
+{page:'expenses',title:'قفل الشهر وبدء شهر جديد',words:['قفل الشهر','شهر جديد','اقفل الشهر','نهايه الشهر'],tab:'#s-expenses .tabs [data-t="0"]',target:'#ex-close',hint:'الزرار ده بيقفل الشهر الحالي ويبدأ شهر جديد. اتأكد الأول.'},
+{page:'clients',title:'عمل فاتورة جديدة',words:['فاتوره','فواتير','فاتوره جديده','بيع','عميل','عملاء','زبون','اضيف فاتوره'],tab:'#s-clients .tabs [data-c="0"]',target:'#cl-save',hint:'اكتب اسم العميل والأصناف، وبعدين دوس "حفظ الفاتورة".'},
+{page:'clients',title:'الفواتير القديمة (عرض، طباعة، واتساب، PDF)',words:['الفواتير القديمه','طباعه فاتوره','اطبع فاتوره','واتساب','pdf','بي دي اف','ابعت الفاتوره','تعديل فاتوره'],tab:'#s-clients .tabs [data-c="1"]',target:'#s-clients .tabs [data-c="1"]',hint:'دوس "عرض / طباعة" جنب الفاتورة اللي عايزها.'},
+{page:'clients',title:'دفعة من تاجر أو مرتجع',words:['دفعه','تحصيل','مرتجع','مرتجعات','رجع','حساب تاجر','حسابات التجار','تاجر','فلوس التاجر'],tab:'#s-clients .tabs [data-c="2"]',target:'#s-clients .tabs [data-c="2"]',hint:'اختار التاجر، وهتلاقي "تسجيل الدفعة" و"تسجيل المرتجع".'},
+{page:'supaccts',title:'دفعة لمورد وحسابه',words:['دفعه لمورد','حساب مورد','حسابات الموردين','دفعت للمورد','مديونيه','فلوس المورد'],target:'#sa-new',hint:'دوس هنا، واختار المورد واكتب المبلغ.'},
+{page:'cutting',title:'تسجيل قصّة جديدة',words:['قص','مقص','قصه','قصات','تفصيل','دفتر المقص'],target:'#ct-save',hint:'املا بيانات القصة والألوان، وبعدين دوس "حفظ".'},
+{page:'accounts',title:'الأرباح والدخل والمصروف',words:['ربح','ارباح','مكسب','خساره','الدخل','كسبنا'],hint:'هنا الأرباح، وتقدر تختار فترة معينة.'},
+{page:'costs',title:'تكلفة القطعة وسعر البيع',words:['تكلفه','تكلفه القطعه','سعر البيع','تسعير','هامش'],hint:'اختار الموديل، هتلاقي تكلفته وسعر البيع.'},
+{page:'users',title:'إضافة موظف وتحديد صفحاته',words:['مستخدم','مستخدمين','موظف جديد','صلاحيه','صلاحيات','حساب جديد','اضافه موظف','اعمل حساب'],target:'#us-add',hint:'اكتب الاسم واسم الدخول والباسورد، واختار صفحاته، وبعدين دوس هنا.'},
+{page:'users',title:'ريسيت باسورد موظف أو إيقافه',words:['ريسيت','نسي الباسورد','وقف موظف','ايقاف','تفعيل','الموظف نسي'],hint:'هتلاقي جنب كل موظف ريسيت الباسورد والإيقاف.'},
+{page:'backup',title:'تحميل نسخة احتياطية (باك أب)',words:['باك اب','باكاب','نسخه احتياطيه','احتياطي','backup'],target:'#bk-all',hint:'دوس هنا، هتنزل نسخة كاملة على جهازك.'},
+{page:'backup',title:'تصدير جداول Excel',words:['اكسل','excel','تصدير','csv'],hint:'انزل لتحت لـ "تصدير جداول (Excel)".'},
+{page:'log',title:'سجل العمليات (مين عمل إيه)',words:['سجل','العمليات','مين عدل','مين عمل','مين مسح','log'],hint:'هنا كل العمليات بالاسم والوقت.'}
+];
+AS_GUIDE=AS_GUIDE.filter(function(e){var ok=PAGES.indexOf(e.page)>=0;if(!ok&&window.console)console.warn('assistant: unknown page dropped',e.page);return ok});
+var AS_NONE='مش لاقي حاجة زي كده في السيستم. جرّب كلمة تانية زي: فاتورة، مورد، مرتجع، باسورد.',AS_DENY='الحاجة دي في صفحة مش مسموحالك. لو محتاجها كلّم الأدمن.';
+function asNorm(s){s=String(s||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^؀-ۿa-z0-9]+/g,' ').trim();return s.split(' ').map(function(t){return t.length>4&&t.indexOf('ال')===0?t.slice(2):t}).join(' ')}
+function asOk(e){return can(e.page)&&(!e.admin||ME.role==='admin')}
+function asFind(text){var q=asNorm(text),qt=q.split(' ').filter(function(t){return t.length>=3}),res=[];if(!q)return res;
+AS_GUIDE.forEach(function(e){var sc=0;e.words.concat([e.title]).forEach(function(w){w=asNorm(w);if(!w)return;if((' '+q+' ').indexOf(' '+w+' ')>=0)sc+=3+w.length/20;else w.split(' ').forEach(function(wt){if(wt.length<3)return;qt.forEach(function(t){if(t===wt)sc+=1.5;else if(wt.indexOf(t)===0||t.indexOf(wt)===0)sc+=1})})});if(sc>0)res.push({e:e,s:sc})});
+return res.sort(function(a,b){return b.s-a.s})}
+var asTipT=null;
+function asUnmark(){clearTimeout(asTipT);var t=document.querySelector('.as-tip');if(t)t.parentNode.removeChild(t);Array.prototype.forEach.call(document.querySelectorAll('.as-hl'),function(x){x.classList.remove('as-hl')})}
+function asMark(e){asUnmark();var el=e.target?document.querySelector(e.target):null,miss=e.target&&!(el&&el.offsetWidth);if(!el||!el.offsetWidth)el=document.querySelector('#s-'+e.page+' h1');if(!el)return;
+el.classList.add('as-hl');el.scrollIntoView({block:'center'});var tip=document.createElement('div');tip.className='as-tip';tip.setAttribute('role','status');tip.textContent=(miss?'فتحتلك الصفحة، بس الزرار مش ظاهر دلوقتي. ':'')+e.hint;document.body.appendChild(tip);
+var r=el.getBoundingClientRect(),w=Math.min(260,window.innerWidth-24),top=r.bottom+10;tip.style.maxWidth=w+'px';if(top+tip.offsetHeight>window.innerHeight-8)top=r.top-tip.offsetHeight-10;var left=Math.min(Math.max(12,r.right-tip.offsetWidth),window.innerWidth-tip.offsetWidth-12);tip.style.top=(top+window.pageYOffset)+'px';tip.style.left=(left+window.pageXOffset)+'px';
+asTipT=setTimeout(asUnmark,8000)}
+function asGo(e){if(PAGES.indexOf(e.page)<0){asSay(AS_NONE);return}if(!asOk(e)){asSay(AS_DENY);return}asOpen(false);
+var step=function(){if(e.tab){var t=document.querySelector(e.tab);if(t)t.click()}setTimeout(function(){asMark(e)},120)};
+if(location.hash!=='#'+e.page){location.hash='#'+e.page;setTimeout(step,250)}else{route();setTimeout(step,60)}}
+function asSay(html,me){var d=document.createElement('div');d.className='as-m '+(me?'as-u':'as-b');d.innerHTML=html;$('as-log').appendChild(d);$('as-log').scrollTop=$('as-log').scrollHeight;return d}
+function asBtn(e){return '<button type="button" class="as-go" data-g="'+AS_GUIDE.indexOf(e)+'">↩ '+esc(e.title)+'</button>'}
+function asAsk(text){text=String(text||'').trim().slice(0,200);if(!text)return;asSay(esc(text),1);var res=asFind(text);if(!res.length){asSay(AS_NONE);return}
+var top=res[0],okR=res.filter(function(r){return asOk(r.e)});
+if(!asOk(top.e)){var same=okR.filter(function(r){return r.s>=top.s});asSay(AS_DENY+(same.length?'<div class="note" style="margin-top:6px">ممكن تقصد:</div>'+same.slice(0,2).map(function(r){return asBtn(r.e)}).join(''):''));return}
+var alt=okR.slice(1,3).filter(function(r){return r.s>=top.s*0.6});asSay('حاضر، هفتحلك: <b>'+esc(top.e.title)+'</b>'+(alt.length?'<div class="note" style="margin-top:6px">أو يمكن تقصد:</div>'+alt.map(function(r){return asBtn(r.e)}).join(''):''));asGo(top.e)}
+function asChips(){var seen={},h='';AS_GUIDE.forEach(function(e){if(seen[e.page]||e.page==='dashboard'||!asOk(e))return;seen[e.page]=1;h+=asBtn(e).replace('as-go','as-chip')});$('as-chips').innerHTML=h}
+function asOpen(o){var p=$('as-panel');if(o===undefined)o=p.hidden;p.hidden=!o;$('as-fab').setAttribute('aria-expanded',o?'true':'false');if(o){asChips();if(!$('as-log').children.length)asSay('أهلًا '+esc(ME.name)+'! اكتب اللي عايز تعمله، وأنا أفتحلك الصفحة وأوريك الزرار.');setTimeout(function(){$('as-in').focus()},30)}}
+function asInit(){var w=document.createElement('div');w.innerHTML='<button type="button" id="as-fab" aria-controls="as-panel" aria-expanded="false" aria-label="المساعد: عايز تعمل إيه؟">💬 مساعد</button><div id="as-panel" role="dialog" aria-labelledby="as-ttl" hidden><div class="as-head"><b id="as-ttl">عايز تعمل إيه؟</b><button type="button" id="as-x" aria-label="قفل المساعد">✖</button></div><div id="as-log" aria-live="polite"></div><div id="as-chips"></div><form id="as-form" autocomplete="off"><input id="as-in" maxlength="200" placeholder="مثلاً: فاتورة جديدة، مرتجع، باسورد" aria-label="اكتب اللي عايز تعمله"><button type="submit">اسأل</button></form></div>';
+while(w.firstChild)document.body.appendChild(w.firstChild);
+$('as-fab').onclick=function(){asOpen()};$('as-x').onclick=function(){asOpen(false);$('as-fab').focus()};
+$('as-form').onsubmit=function(ev){ev.preventDefault();var v=$('as-in').value;$('as-in').value='';asAsk(v)};
+$('as-panel').onclick=function(ev){var b=ev.target.closest&&ev.target.closest('[data-g]');if(b){var e=AS_GUIDE[+b.getAttribute('data-g')];if(e){asSay(esc(e.title),1);asGo(e)}}};
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){if(!$('as-panel').hidden){asOpen(false);$('as-fab').focus()}asUnmark()}});
+document.addEventListener('click',function(ev){var p=$('as-panel');if(!p.hidden&&!p.contains(ev.target)&&ev.target!==$('as-fab'))asOpen(false);if(!ev.target.closest||!ev.target.closest('.as-go,.as-chip,#as-form'))setTimeout(function(){if(document.querySelector('.as-tip'))asUnmark()},0)},true);
+}
 function stgRender(){var M=window.__ME||ME,w=[M.name];if(M.username&&M.username!==M.name)w.push("اسم الدخول: "+M.username);w.push(ME.role==="admin"?"أدمن":"موظف");$("set-who").textContent=w.join(" — ");$("set-mail").textContent=ME.email?("مربوط: "+ME.email):"لسه مش مربوط. لو نسيت الباسورد يوصلك كود عليه";$("set-theme").value=document.documentElement.getAttribute("data-theme")||""}
 function route(){if(!ME)return;
 var p=(location.hash||'#dashboard').slice(1);
@@ -707,7 +786,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#drawer a'),function(a){
 toggle(false);window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 mk('accessories','دفتر الإكسسوارات','🎀','نوع الإكسسوار','عدد القطع');mk('printing','دفتر الطباعة','🖨️','','الكمية (عدد القطع)');
-exBuild();clBuild();ctBuild();cpBuild();alBuild();authWire();unitChange();render();authInit();
+exBuild();clBuild();ctBuild();cpBuild();alBuild();authWire();unitChange();render();authInit();asInit();
 }
 </script>
 <div id="sbBanner" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:70;background:var(--hd);color:#fff;border-radius:12px;padding:12px 40px 12px 14px;box-shadow:0 4px 20px #0006;font-size:16px;max-width:720px;margin:0 auto"></div>
