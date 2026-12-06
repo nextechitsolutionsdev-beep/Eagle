@@ -118,6 +118,8 @@ All times are stored in **UTC**, and the API returns them as ISO strings ending 
 | `kv_audit` | technical log of every save: who, when, key, version, size |
 | `oplog` | readable operations log. The name and time are set by the server |
 | `kv_backups` | one full snapshot per day (`day` is unique), kept 30 days |
+| `unmatched_queries` | assistant questions with no match (`003`): `qnorm` + `role` unique, `qraw`, `hits`, `first_at`, `last_at`. At most 500 rows |
+| `unmatched_rate` | per-user counter for `asq_add` (`003`): 30 per hour |
 
 The MySQL user `eagle` only gets `SELECT, INSERT, UPDATE, DELETE` on database `eagle`.
 
@@ -155,6 +157,8 @@ Defined in `key_readers($k)` / `key_writers($k)` at the top of `api.php`. The ad
 | `kv_put` | per 6.1 | `key, value, base` → new version. `base: null` = force write (admin only, for restores) |
 | `log_add` | signed in | `w, a, n, d` |
 | `log_list` | admin | → `{log: last 1500, audit: last 100}` |
+| `asq_add` | signed in | `q` (assistant query with no match, cut to 160 chars) → `true`. Same normalized text and role = `hits + 1`. `bad_query` if empty, `rate_limited` (429) after 30 per user per hour |
+| `asq_list` / `asq_del` | admin | → top 200 `[{id,q,role,hits,last_at}]` / `id` → `true` |
 | `backups_list` / `backup_get` | admin | → `[{id,taken_at}]` / `{taken_at, data}` |
 | `users_list` | admin | → profiles |
 | `user_create` / `user_update` / `user_reset` / `user_delete` | admin | same fields as before |
@@ -163,7 +167,7 @@ Defined in `key_readers($k)` / `key_writers($k)` at the top of `api.php`. The ad
 | `email_start` | admin | `email, password` (current password) → `'sent'` (confirmation code mailed) or `'removed'` if `email` is empty. Errors: `wrong_password`, `bad_email`, `email_taken`, `mail_off`, `too_soon` |
 | `email_confirm` | admin | `code` → the saved email, or `bad_code` |
 
-- Error codes: `unauthorized`, `stopped`, `forbidden`, `conflict`, `bad_login`, `locked`, `wrong_password`, `bad_username`, `short_password`, `username_taken`, `last_admin`, `self`, `not_found`, `bad_key`, `too_big`, `server_error`, `mail_off`, `mail_failed`, `bad_code`, `bad_email`, `email_taken`, `too_soon`. The page translates them in `errAr()`.
+- Error codes: `unauthorized`, `stopped`, `forbidden`, `conflict`, `bad_login`, `locked`, `wrong_password`, `bad_username`, `short_password`, `username_taken`, `last_admin`, `self`, `not_found`, `bad_key`, `too_big`, `server_error`, `mail_off`, `mail_failed`, `bad_code`, `bad_email`, `email_taken`, `too_soon`, `bad_query`, `rate_limited`. The page translates them in `errAr()`.
 - Usernames are `[a-z0-9._-]`, 2 to 40 characters. Passwords are at least 6 characters.
 - The API always prevents the system from being left without an active admin.
 - CLI: `php api.php backup` takes today's backup right away (optional).
@@ -193,16 +197,24 @@ Unchanged by the move:
 11. **Settings** `#settings` (everyone): light/dark per device, change own password, admin recovery email.
 12. **Assistant "عايز تعمل إيه؟"** (floating 💬 button; branch `feature/assistant`, see 7.1).
 
-### 7.1 The assistant (phase 1, no AI)
-A floating **💬 مساعد** button opens a small panel. The user types what they want ("فاتورة", "مرتجع", "باسورد"...). The assistant opens the right page and highlights the right button with a short tip.
-- **Its only knowledge is `AS_GUIDE`** inside `__main` in `index.html`, one entry per thing a user can do: `{page, title, words, tab?, target?, hint, admin?}`.
+### 7.1 The assistant (local, rule-based, no AI)
+A floating **💬 مساعد** button opens a small panel. The user types in their own words ("الزبون رجّعلي 3 قطع", "عايز أطلّع بون", "فتورة"...). The assistant opens the right page and highlights the right button with a short tip. Everything runs in the page: **no external AI, no cost, no data leaves the server**.
+- **Its only knowledge is `AS_GUIDE`** inside `__main` in `index.html`, one entry per thing a user can do: `{page, title, words, tab?, target?, hint, admin?}`. `words` holds keywords **and full sentences** people really say (factory slang included).
   - `page` must be in `PAGES`. An entry with an unknown page is dropped at start with a console warning, so the assistant can never open a page that does not exist.
   - `tab` is clicked first (e.g. `#s-clients .tabs [data-c="0"]`). `target` is highlighted; if it is missing or hidden, the page title is highlighted and the tip says the button isn't shown. `admin:1` marks an admin-only item inside a page everyone can open.
-- **Search:** `asNorm()` unifies Arabic letters (أ/إ/آ→ا, ة→ه, ى→ي, no tashkeel, drops a leading ال), then `asFind()` scores `words` and `title`.
-- **Permissions:** `asOk(e)` = `can(page)` (plus admin for `admin:1`). If the best match is not allowed, the reply is "الحاجة دي في صفحة مش مسموحالك…" with **no page name and no button**. Quick chips list only allowed items. `route()` and the PHP permissions still apply as before.
-- **No data, no server:** it only changes `location.hash`, clicks a tab and adds a CSS highlight. No `save()`, no API call, no AI, nothing sent anywhere. Hidden on the login screen and when printing.
-- **Adding an entry:** append to `AS_GUIDE` with an existing page and a real element id, then try it in the panel. A new page or main button should get an entry.
-- Phase 2 (AI through `api.php`, a daily limit, the guide filtered by permissions in PHP) is planned in ClickUp ("AI Assistant - Eagle") and not built.
+- **Matching** (`asTok()` → `asRank()`):
+  1. `asBasic()`: lower case, no tashkeel/tatweel, أ/إ/آ/ٱ→ا, ة→ه, ى→ي, ؤ→و, ئ→ي, Arabic digits → 0-9, no punctuation, repeated letters squeezed ("فاتووووره"), single spaces.
+  2. Drop stop words (`AS_STOP`: في، من، عايز، ممكن، إزاي، فين، لو سمحت...) and pure numbers.
+  3. Light stemming (`asStem`: ال/بال/وال/لل prefixes, ات/ين/ون and لي/ني suffixes), then synonyms (`AS_SYN`: زبون/عميل، بون/فاتورة، صنايعية/عمال، مصاريف/مصروف...). Both the guide and the query go through the same steps.
+  4. Each guide phrase is scored against the query: exact word 1, typo 0.8 (1 letter) / 0.65 (2 letters, words of 6+ letters; Levenshtein `asLev`), prefix 0.7. A phrase counts only if at least half of it matches; longer full phrases score higher; covering more of the query adds a bonus.
+- **Decision** (`asDecide`): score ≥ 0.7 → open and highlight right away (plus up to 2 "أو يمكن تقصد" buttons). Two or three results within 15% → "تقصد أنهي واحدة؟" buttons. 0.55–0.7, or one vague word like "حساب" → "مش متأكد قوي" buttons. Greetings get a friendly reply. Only stop words → "اكتبلي أكتر شوية".
+- **Live suggestions** while typing (from 2 letters, up to 5, arrow keys + Enter), then the quick chips when the box is empty.
+- **Permissions:** `asOk(e)` = `can(page)` (plus admin for `admin:1`). Suggestions, chips and results use **only allowed entries**. Restricted entries are used only to choose the reply "الحاجة دي في صفحة مش مسموحالك…", with **no page name and no button**. `route()` and the PHP permissions still apply as before.
+- **Unmatched queries:** a query that matches nothing at all (not a restricted one) is sent once per session to `asq_add`. The admin sees them, most frequent first, at the bottom of 📜 سجل العمليات ("🤖 أسئلة المساعد اللي ملهاش إجابة"), adds their words to `AS_GUIDE`, then presses "✔ اتحلت" (`asq_del`).
+- **Never saves data:** it only changes `location.hash`, clicks a tab and adds a CSS highlight. Its only server call is `asq_add`. Hidden on the login screen and when printing.
+- **Adding an entry:** append to `AS_GUIDE` with an existing page and a real element id, then try it in the panel. A new page or main button should get an entry. Avoid phrases made only of generic words (تعديل، مسح، حساب، فلوس).
+- **Tests:** the engine was checked with 86 real sentences (typos, slang, greetings, denials) for admin, warehouse and sales accounts on a local DB.
+- The paid AI phase 2 is deferred in ClickUp ("AI Assistant - Eagle"); this local engine replaced it for now.
 
 ## 8. Tests done for the MySQL version (2026-11-30)
 Against a throwaway MySQL 8.4 on the developer's machine. It was deleted afterwards.

@@ -68,7 +68,7 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 8. Each ledger has `xxBuild()` (once) and `xxRender()` (on every open). The router uses `location.hash` and `route()`.
 9. The operations log is written with `logA(w,a,n,d)` → `log_add` (the server stamps the name and time).
 10. Daily backup: taken by the first `me` call after 03:00 Cairo time, kept 30 days. No cron.
-11. Assistant "عايز تعمل إيه؟" (branch `feature/assistant`): its only knowledge is `AS_GUIDE` in `__main`. It opens allowed pages and highlights a button; it never saves or calls the API. **A new page or main button should get an `AS_GUIDE` entry.** See DOCUMENTATION.md §7.1.
+11. Assistant "عايز تعمل إيه؟" (branch `feature/assistant`): local rule-based matching, no AI. Its only knowledge is `AS_GUIDE` in `__main` (slang phrases, typo tolerant). It opens allowed pages and highlights a button; it never saves data. Its only API call logs no-match queries (`asq_add`, table `unmatched_queries` from `003`), shown to the admin in the operations log page. **A new page or main button should get an `AS_GUIDE` entry.** See DOCUMENTATION.md §7.1.
 
 ## Important rules
 - **Don't add a framework, a build step, or an always-running process** unless the owner asks. Keep ES5 `var` in one HTML file and plain PHP in one API file.

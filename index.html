@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="eagle-build" content="2026-12-06.1-assistant">
+<meta name="eagle-build" content="2026-12-06.2-assistant">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eagle – نظام إدارة المصنع</title>
 <script>/* light/dark chosen on this device (side menu); no choice = follow the phone */try{var t=localStorage.getItem("eagle_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
@@ -101,6 +101,7 @@ button:disabled,input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
 .as-tip{position:absolute;z-index:44;background:var(--hd);color:#fff;border:1px solid var(--gd);padding:10px 12px;border-radius:10px;font-size:15px;line-height:1.5;box-shadow:0 6px 18px #0005}
 @media (max-width:600px){#as-panel{left:0;right:0;bottom:0;width:auto;max-width:none;border-radius:16px 16px 0 0;max-height:80vh;padding-bottom:env(safe-area-inset-bottom,0px)}}
 body.locked #as-fab,body.locked #as-panel,body.locked .as-tip{display:none!important}
+#as-sug{display:flex;flex-direction:column;gap:4px;padding:0 14px 10px;max-height:220px;overflow-y:auto}#as-sug[hidden],#as-chips[hidden]{display:none}.as-opt{text-align:right;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}.as-opt:hover,.as-opt.on{border-color:var(--pr);background:var(--ok)}
 @media print{#as-fab,#as-panel,.as-tip{display:none!important}}
 </style>
 </head>
@@ -665,7 +666,7 @@ $('bk-file').onchange=function(e){var f=e.target.files[0];if(!f)return;var fr=ne
 function lgRender(){var S=$('s-log'),q=S.getAttribute('data-q')||'',H='<h1>📜 سجل العمليات</h1>';S.innerHTML=H+'<div class="note">جاري التحميل من السيرفر...</div>';if(!window.__api){S.innerHTML=H+'<div class="note">مفيش اتصال بالسيرفر.</div>';return}
 window.__api('log_list').then(function(r){var rs=[{data:r.log},{data:r.audit}];var L=rs[0].data.map(function(x){return {t:x.at,u:x.user_name||'—',w:x.w,a:x.a,n:x.n,d:x.d}}),A=(rs[1].data||[]),us=[];L.forEach(function(x){if(us.indexOf(x.u)<0)us.push(x.u)});
 S.innerHTML=H+'<div class="card"><label>عرض عمليات</label><select id="lg-u"><option value="">كل المستخدمين</option>'+us.map(function(u){return '<option'+(u===q?' selected':'')+'>'+esc(u)+'</option>'}).join('')+'</select></div><div class="card scroll"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>الدفتر</th><th>العدد</th><th>تفاصيل</th></tr></thead><tbody>'+(L.filter(function(x){return !q||x.u===q}).slice(0,300).map(function(x){return '<tr><td>'+new Date(x.t).toLocaleString('en-GB')+'</td><td>'+esc(x.u)+'</td><td><b>'+esc(x.a)+'</b></td><td>'+esc(x.w)+'</td><td>'+x.n+'</td><td>'+esc(x.d||'')+'</td></tr>'}).join('')||'<tr><td colspan="6" class="empty">لسه مفيش عمليات.</td></tr>')+'</tbody></table></div><div class="note">بيظهر آخر 300 عملية. الوقت واسم المستخدم بيتسجلوا من السيرفر نفسه.</div>'
-+'<div class="card scroll"><h2>☁️ الحفظ على السيرفر (آخر 100)</h2><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>الدفتر</th><th>رقم النسخة</th><th>الحجم</th></tr></thead><tbody>'+(A.map(function(x){return '<tr><td>'+new Date(x.at).toLocaleString('en-GB')+'</td><td>'+esc(x.user_name||'—')+'</td><td>'+esc(window.__lbl?window.__lbl(x.key):x.key)+'</td><td>'+x.version+'</td><td>'+fmt(x.bytes/1024)+' KB</td></tr>'}).join('')||'<tr><td colspan="5" class="empty">لسه مفيش.</td></tr>')+'</tbody></table></div>';
++'<div class="card scroll"><h2>☁️ الحفظ على السيرفر (آخر 100)</h2><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>الدفتر</th><th>رقم النسخة</th><th>الحجم</th></tr></thead><tbody>'+(A.map(function(x){return '<tr><td>'+new Date(x.at).toLocaleString('en-GB')+'</td><td>'+esc(x.user_name||'—')+'</td><td>'+esc(window.__lbl?window.__lbl(x.key):x.key)+'</td><td>'+x.version+'</td><td>'+fmt(x.bytes/1024)+' KB</td></tr>'}).join('')||'<tr><td colspan="5" class="empty">لسه مفيش.</td></tr>')+'</tbody></table></div>';asqRender(S);
 $('lg-u').onchange=function(e){S.setAttribute('data-q',e.target.value);lgRender()}}).catch(function(e){S.innerHTML=H+'<div class="note">مقدرناش نحمّل السجل: '+esc(e&&e.message||'')+'</div>'})}
 
 function saData(){var m={},add=function(n,k,v){n=n||'(بدون مورد)';m[n]=m[n]||{n:n,buy:[],pay:[]};m[n][k].push(v)};
@@ -710,44 +711,98 @@ function alBuild(){var h=$('s-inventory').querySelector('h1');h.insertAdjacentHT
 var names={inventory:'📦 دفتر المخزن',production:'🧵 دفتر الإنتاج',workers:'👷 دفتر العمال',sales:'💰 دفتر المبيعات',users:'🔐 المستخدمين والصلاحيات'};
 function toggle(o){$('drawer').classList.toggle('open',o);$('ov').style.display=o?'block':'none'}
 $('burger').onclick=function(){toggle(!$('drawer').classList.contains('open'))};$('ov').onclick=function(){toggle(false)};
-/* ===== Assistant "عايز تعمل إيه؟" (phase 1: no AI, no server calls, no data changes) =====
-   AS_GUIDE is the only thing it knows. Each entry: page (must be in PAGES), title, words (search words),
-   tab (optional selector clicked first), target (optional selector to highlight), hint, admin (admin-only item).
-   To add an entry: append here; a page missing from PAGES is dropped at start with a console warning. */
+/* ===== Assistant "عايز تعمل إيه؟" (local, rule-based: no external AI, never saves data) =====
+   AS_GUIDE is the only thing it knows. Each entry: page (must be in PAGES), title, words (phrases and full sentences
+   people really say; normalized on load), tab (optional selector clicked first), target (optional selector to
+   highlight), hint, admin (admin-only item inside a page everyone can open).
+   Matching (asRank): normalize -> drop stop words -> light stemming -> synonyms -> exact / typo (Levenshtein) / prefix.
+   Permissions: suggestions, chips and results come only from entries that pass asOk(). Restricted entries are used
+   only to pick the polite "not allowed" reply (no page or button name) and are never logged as unmatched.
+   Only queries that match nothing at all are sent to asq_add (admin sees them in the operations log page).
+   To add an entry: append here with an existing page and a real element id; unknown pages are dropped at start. */
 var AS_GUIDE=[
-{page:'dashboard',title:'لوحة التحكم (الملخص)',words:['رئيسيه','ملخص','داشبورد','لوحه التحكم','الاجمالي','الصفحه الرئيسيه'],hint:'هنا ملخص سريع لكل حاجة في المصنع.'},
-{page:'settings',title:'تغيير الباسورد بتاعي',words:['باسورد','الباسورد','كلمه السر','كلمه المرور','باسوورد','password','غير الباسورد'],target:'#chgPw',hint:'دوس "تغيير" واكتب الباسورد القديم والجديد.'},
-{page:'settings',title:'الوضع الفاتح أو الغامق',words:['غامق','فاتح','ليلي','دارك','مظهر','الوان','ثيم','الشكل'],target:'#set-theme',hint:'اختار الشكل اللي يريحك. ده للجهاز ده بس.'},
-{page:'settings',title:'إيميل استرجاع الباسورد',words:['ايميل','استرجاع','نسيت الباسورد','جيميل','بريد'],target:'#recMail',hint:'اربط إيميلك، ولو نسيت الباسورد يوصلك كود عليه.',admin:1},
-{page:'suppliers',title:'تسجيل مشتريات خامات من مورد',words:['مورد','موردين','خامه','خامات','قماش','اشتريت','مشتريات','دفتر الموردين'],target:'#addBtn',hint:'املا بيانات الخامة فوق، وبعدين دوس "إضافة للدفتر".'},
-{page:'inventory',title:'المخزن والكميات المتاحة',words:['مخزن','مخزون','المتاح','كميه','رصيد','جرد','دفتر المخزن'],hint:'هنا الخامات والمنتجات الجاهزة والكميات المتاحة.'},
-{page:'inventory',title:'إضافة منتج جاهز للمخزن بالإيد',words:['منتج جاهز','منتجات جاهزه','اضافه للمخزن','قطع جاهزه','بضاعه جاهزه'],target:'#st-add',hint:'اكتب القطعة والموديل واللون والعدد، وبعدين دوس هنا.'},
-{page:'inventory',title:'تنبيه لما المخزون يقل',words:['تنبيه','نقص','قرب يخلص','حد ادني','نبهني'],target:'#al-f',hint:'اكتب الرقم اللي عايز تتنبه لما الكمية تقل عنه.'},
-{page:'accessories',title:'تسجيل إكسسوارات',words:['اكسسوار','اكسسوارات','زراير','سوست','خيط','ليبل','تيكت'],target:'#accessories-add',hint:'املا البيانات، وبعدين دوس "إضافة للدفتر".'},
-{page:'printing',title:'تسجيل شغل طباعة على القماش',words:['دفتر الطباعه','مطبعه','سلك سكرين','تطريز','طباعه علي','شغل طباعه'],target:'#printing-add',hint:'املا البيانات، وبعدين دوس "إضافة للدفتر".'},
-{page:'expenses',title:'أجور العمال والسلف والخصومات',words:['اجر','اجور','مرتب','مرتبات','عامل','عمال','سلفه','سلف','خصم','يوميه'],tab:'#s-expenses .tabs [data-t="0"]',target:'#ex-wadd',hint:'اختار العامل واكتب المبلغ، وبعدين دوس "إضافة".'},
-{page:'expenses',title:'مصاريف المكان (إيجار، كهربا...)',words:['مصاريف','مصروف','مصروفات','ايجار','كهربا','كهرباء','مياه','انترنت','مصاريف المكان'],tab:'#s-expenses .tabs [data-t="1"]',target:'#ex-padd',hint:'اكتب البند والمبلغ، وبعدين دوس "إضافة".'},
-{page:'expenses',title:'قفل الشهر وبدء شهر جديد',words:['قفل الشهر','شهر جديد','اقفل الشهر','نهايه الشهر'],tab:'#s-expenses .tabs [data-t="0"]',target:'#ex-close',hint:'الزرار ده بيقفل الشهر الحالي ويبدأ شهر جديد. اتأكد الأول.'},
-{page:'clients',title:'عمل فاتورة جديدة',words:['فاتوره','فواتير','فاتوره جديده','بيع','عميل','عملاء','زبون','اضيف فاتوره'],tab:'#s-clients .tabs [data-c="0"]',target:'#cl-save',hint:'اكتب اسم العميل والأصناف، وبعدين دوس "حفظ الفاتورة".'},
-{page:'clients',title:'الفواتير القديمة (عرض، طباعة، واتساب، PDF)',words:['الفواتير القديمه','طباعه فاتوره','اطبع فاتوره','واتساب','pdf','بي دي اف','ابعت الفاتوره','تعديل فاتوره'],tab:'#s-clients .tabs [data-c="1"]',target:'#s-clients .tabs [data-c="1"]',hint:'دوس "عرض / طباعة" جنب الفاتورة اللي عايزها.'},
-{page:'clients',title:'دفعة من تاجر أو مرتجع',words:['دفعه','تحصيل','مرتجع','مرتجعات','رجع','حساب تاجر','حسابات التجار','تاجر','فلوس التاجر'],tab:'#s-clients .tabs [data-c="2"]',target:'#s-clients .tabs [data-c="2"]',hint:'اختار التاجر، وهتلاقي "تسجيل الدفعة" و"تسجيل المرتجع".'},
-{page:'supaccts',title:'دفعة لمورد وحسابه',words:['دفعه لمورد','حساب مورد','حسابات الموردين','دفعت للمورد','مديونيه','فلوس المورد'],target:'#sa-new',hint:'دوس هنا، واختار المورد واكتب المبلغ.'},
-{page:'cutting',title:'تسجيل قصّة جديدة',words:['قص','مقص','قصه','قصات','تفصيل','دفتر المقص'],target:'#ct-save',hint:'املا بيانات القصة والألوان، وبعدين دوس "حفظ".'},
-{page:'accounts',title:'الأرباح والدخل والمصروف',words:['ربح','ارباح','مكسب','خساره','الدخل','كسبنا'],hint:'هنا الأرباح، وتقدر تختار فترة معينة.'},
-{page:'costs',title:'تكلفة القطعة وسعر البيع',words:['تكلفه','تكلفه القطعه','سعر البيع','تسعير','هامش'],hint:'اختار الموديل، هتلاقي تكلفته وسعر البيع.'},
-{page:'users',title:'إضافة موظف وتحديد صفحاته',words:['مستخدم','مستخدمين','موظف جديد','صلاحيه','صلاحيات','حساب جديد','اضافه موظف','اعمل حساب'],target:'#us-add',hint:'اكتب الاسم واسم الدخول والباسورد، واختار صفحاته، وبعدين دوس هنا.'},
-{page:'users',title:'ريسيت باسورد موظف أو إيقافه',words:['ريسيت','نسي الباسورد','وقف موظف','ايقاف','تفعيل','الموظف نسي'],hint:'هتلاقي جنب كل موظف ريسيت الباسورد والإيقاف.'},
-{page:'backup',title:'تحميل نسخة احتياطية (باك أب)',words:['باك اب','باكاب','نسخه احتياطيه','احتياطي','backup'],target:'#bk-all',hint:'دوس هنا، هتنزل نسخة كاملة على جهازك.'},
-{page:'backup',title:'تصدير جداول Excel',words:['اكسل','excel','تصدير','csv'],hint:'انزل لتحت لـ "تصدير جداول (Excel)".'},
-{page:'log',title:'سجل العمليات (مين عمل إيه)',words:['سجل','العمليات','مين عدل','مين عمل','مين مسح','log'],hint:'هنا كل العمليات بالاسم والوقت.'}
+{page:'dashboard',title:'لوحة التحكم (الملخص)',words:['رئيسيه','ملخص','داشبورد','لوحه التحكم','الصفحه الرئيسيه','الاجمالي','ملخص المصنع','الوضع ايه','نظره عامه','الهوم','ارجع للاول'],hint:'هنا ملخص سريع لكل حاجة في المصنع.'},
+{page:'dashboard',title:'تسجيل الخروج أو الدخول بحساب تاني',words:['خروج','تسجيل خروج','اخرج','اخرج من السيستم','ادخل بحساب تاني','بدل الحساب','لوج اوت','logout'],target:'#burger',hint:'افتح القايمة دي، وهتلاقي "خروج" تحت خالص.'},
+{page:'settings',title:'تغيير الباسورد بتاعي',words:['باسورد','كلمه السر','كلمه المرور','غير الباسورد','تغيير الباسورد','باسورد جديد','عايز اغير الباسورد','الباسورد سهل','password'],target:'#chgPw',hint:'دوس "تغيير" واكتب الباسورد القديم والجديد.'},
+{page:'settings',title:'نسيت الباسورد بتاعي',words:['نسيت الباسورد','مش فاكر الباسورد','نسيت كلمه السر','ضاع الباسورد','الباسورد مش راضي'],target:'#chgPw',hint:'طالما انت داخل، غيّره من هنا. ولو مش فاكر القديم، اطلب من الأدمن يعملك ريسيت.'},
+{page:'settings',title:'الوضع الفاتح أو الغامق',words:['غامق','فاتح','ليلي','دارك','مظهر','الوان','ثيم','الشاشه بيضا','الشاشه سودا','الشاشه منوره','عيني بتوجعني','وضع الليل'],target:'#set-theme',hint:'اختار الشكل اللي يريحك. ده للجهاز ده بس.'},
+{page:'settings',title:'إيميل استرجاع الباسورد',words:['ايميل','استرجاع','ايميل الاسترجاع','جيميل','بريد','اربط ايميل','gmail','email'],target:'#recMail',hint:'اربط إيميلك، ولو نسيت الباسورد يوصلك كود عليه.',admin:1},
+{page:'suppliers',title:'تسجيل مشتريات خامات من مورد',words:['مورد','دفتر الموردين','خامات','قماش','اشتريت قماش','جبت قماش','جبت خامات','مشتريات','شحنه قماش','توب قماش','اتوب','كيلو قماش','متر قماش','وصل قماش','فاتوره مورد','بون مورد','اشتريت من مورد'],target:'#addBtn',hint:'املا بيانات الخامة فوق، وبعدين دوس "إضافة للدفتر".'},
+{page:'suppliers',title:'تعديل أو مسح سطر في دفتر الموردين',words:['تعديل مشتريات','غلطت في المورد','عدل سطر مورد','امسح سطر مورد','سعر الخامه غلط','تعديل سعر الخامه'],target:'#s-suppliers h1',hint:'انزل لجدول الدفتر، وجنب كل سطر هتلاقي تعديل ومسح.'},
+{page:'inventory',title:'المخزن والكميات المتاحة',words:['مخزن','الكميه المتاحه','رصيد المخزن','جرد','جرد المخزن','عندنا كام','فاضل كام','الموجود','الباقي من القماش','باقي كام توب','الخامات المتاحه','دفتر المخزن','شوف المخزن'],hint:'هنا الخامات والمنتجات الجاهزة والكميات المتاحة.'},
+{page:'inventory',title:'إضافة منتج جاهز للمخزن بالإيد',words:['منتج جاهز','بضاعه جاهزه','قطع جاهزه','اضافه للمخزن','دخل بضاعه المخزن','نزل بضاعه المخزن','خلصنا موديل','طلعنا انتاج','انتاج جاهز','شغل خلص','دخل قطع'],target:'#st-add',hint:'اكتب القطعة والموديل واللون والعدد، وبعدين دوس هنا.'},
+{page:'inventory',title:'تنبيه لما المخزون يقل',words:['تنبيه','قرب يخلص','حد ادني','نبهني','الخامه خلصت','المخزن فضي','نواقص','ناقص ايه','الخامه قربت تخلص','قربت تخلص','هتخلص','قرب يخلص القماش'],target:'#al-f',hint:'اكتب الرقم اللي عايز تتنبه لما الكمية تقل عنه.'},
+{page:'accessories',title:'تسجيل إكسسوارات',words:['اكسسوار','زراير','سوست','خيط','ليبل','تيكت','كبسون','استيك','مطاط','اكياس','شماعات','كرتون تغليف','بادج','جبت زراير','اشتريت خيط'],target:'#accessories-add',hint:'املا البيانات، وبعدين دوس "إضافة للدفتر".'},
+{page:'printing',title:'تسجيل شغل طباعة على القماش',words:['دفتر الطباعه','مطبعه','سلك سكرين','تطريز','طباعه علي القماش','شغل طباعه','طبعنا قطع','ديجيتال','سبلميشن','طباعه حراريه','بعتنا للمطبعه'],target:'#printing-add',hint:'املا البيانات، وبعدين دوس "إضافة للدفتر".'},
+{page:'expenses',title:'أجور العمال والسلف والخصومات',words:['اجور','مرتب','عامل','سلفه','خصم','يوميه العمال','صنايعيه خدوا فلوس','العامل اخد سلفه','اصرف للعمال','قبض العمال','الخميس','حساب العامل','غياب','جزا','بونص','حافز','الخياطين','الخياط اخد فلوس'],tab:'#s-expenses .tabs [data-t="0"]',target:'#ex-wadd',hint:'اختار العامل واكتب المبلغ، وبعدين دوس "إضافة".'},
+{page:'expenses',title:'مصاريف المكان (إيجار، كهربا...)',words:['مصاريف','ايجار','كهربا','مياه','انترنت','مصاريف المكان','فاتوره الكهربا','نور','غاز','صيانه','تصليح مكنه','زيت مكن','بوفيه','شاي','مواصلات','نقل','عربيه','نولون','نظافه','دفعت ايجار'],tab:'#s-expenses .tabs [data-t="1"]',target:'#ex-padd',hint:'اكتب البند والمبلغ، وبعدين دوس "إضافة".'},
+{page:'expenses',title:'قفل الشهر وبدء شهر جديد',words:['قفل الشهر','شهر جديد','نهايه الشهر','تقفيل الشهر','تقفيل اليوميه','تقفيل الحساب','نقفل الحسابات'],tab:'#s-expenses .tabs [data-t="0"]',target:'#ex-close',hint:'الزرار ده بيقفل الشهر الحالي ويبدأ شهر جديد. اتأكد الأول.'},
+{page:'expenses',title:'الشهور المقفولة (القديمة)',words:['الشهور المقفوله','الشهر اللي فات','شهور قديمه','مصاريف الشهر اللي فات','اجور الشهر اللي فات'],tab:'#s-expenses .tabs [data-t="2"]',target:'#s-expenses .tabs [data-t="2"]',hint:'هنا كل شهر اتقفل بمصاريفه وأجوره.'},
+{page:'clients',title:'عمل فاتورة جديدة',words:['فاتوره','فاتوره جديده','بيع','بعت بضاعه','عميل جديد','زبون','اطلع بون','اعمل بون','بون جديد','اكتب فاتوره','عميل اخد بضاعه','تاجر اخد بضاعه','بيعه','اوردر','طلبيه','حجز','سعر بيع للعميل'],tab:'#s-clients .tabs [data-c="0"]',target:'#cl-save',hint:'اكتب اسم العميل والأصناف، وبعدين دوس "حفظ الفاتورة".'},
+{page:'clients',title:'الفواتير القديمة (عرض، تعديل، طباعة)',words:['الفواتير القديمه','كل الفواتير','دور علي فاتوره','تعديل فاتوره','غلطت في الفاتوره','امسح فاتوره','طباعه فاتوره','اطبع فاتوره','اطبع البون','فاتوره امبارح','الفواتير اللي فاتت'],tab:'#s-clients .tabs [data-c="1"]',target:'#s-clients .tabs [data-c="1"]',hint:'دوس "عرض / طباعة" جنب الفاتورة اللي عايزها.'},
+{page:'clients',title:'إرسال فاتورة واتساب أو PDF',words:['واتساب','واتس','pdf','بي دي اف','ابعت الفاتوره','ابعت البون للعميل','صوره الفاتوره','شير الفاتوره','ابعتها للزبون'],tab:'#s-clients .tabs [data-c="1"]',target:'#s-clients .tabs [data-c="1"]',hint:'افتح الفاتورة، وهتلاقي "إرسال واتساب" و"تحميل PDF".'},
+{page:'clients',title:'تسجيل دفعة من تاجر',words:['دفعه','تحصيل','حصلت فلوس','العميل دفع','التاجر دفع','الزبون دفع','قبضت من التاجر','استلمت فلوس','عربون','قسط','فلوس التاجر','جالي فلوس'],tab:'#s-clients .tabs [data-c="2"]',target:'#s-clients .tabs [data-c="2"]',hint:'اختار التاجر، وبعدين دوس "تسجيل الدفعة".'},
+{page:'clients',title:'تسجيل مرتجع من تاجر',words:['مرتجع','الزبون رجعلي قطع','العميل رجع بضاعه','رجعلي قطع','بضاعه راجعه','بضاعه بايظه','قطع بايظه','فيها عيب','مرجوع','رجع الطلبيه','استرجاع بضاعه','هالك من العميل'],tab:'#s-clients .tabs [data-c="2"]',target:'#s-clients .tabs [data-c="2"]',hint:'اختار التاجر، وبعدين دوس "تسجيل المرتجع".'},
+{page:'clients',title:'حساب تاجر (عليه كام)',words:['حساب تاجر','حسابات التجار','العميل عليه فلوس','الزبون عليه كام','عليه كام','مديونيه العميل','كشف حساب عميل','كشف حساب','الفلوس اللي برا','الباقي عند التجار','مستحق','فلوسي عند الناس','مين عليه فلوس'],tab:'#s-clients .tabs [data-c="2"]',target:'#s-clients .tabs [data-c="2"]',hint:'هنا كل تاجر وعليه كام، ودفعاته ومرتجعاته.'},
+{page:'supaccts',title:'دفعة لمورد وحسابه',words:['دفعه لمورد','حساب مورد','حسابات الموردين','دفعت للمورد','المورد ليه كام','فلوس المورد','اديت المورد','سددت للمورد','مديونيه المورد','علينا كام للمورد','كشف حساب مورد'],target:'#sa-new',hint:'دوس هنا، واختار المورد واكتب المبلغ.'},
+{page:'cutting',title:'تسجيل قصّة جديدة',words:['قص','قصه جديده','دفتر المقص','تفصيل','قصينا','نزلنا قصه','اوردر قص','قص خارجي','قصاص','مراجعه القص','الوان القصه','المتراج','استهلاك القماش'],target:'#ct-save',hint:'املا بيانات القصة والألوان، وبعدين دوس "حفظ".'},
+{page:'accounts',title:'الأرباح والدخل والمصروف',words:['ربح','مكسب','خساره','الدخل','كسبنا كام','خسرنا','حساب اليوم','دخل الشهر','الحسبه','الميزانيه','ايرادات','صافي الربح','تقرير الارباح'],hint:'هنا الأرباح، وتقدر تختار فترة معينة.'},
+{page:'accounts',title:'طباعة تقرير الأرباح',words:['اطبع الارباح','طباعه الحسابات','طباعه تقرير الارباح','تقرير مطبوع'],target:'#ac-print',hint:'اختار الفترة الأول، وبعدين دوس "طباعة".'},
+{page:'costs',title:'تكلفة القطعة وسعر البيع',words:['تكلفه','تكلفه القطعه','سعر البيع','تسعير','هامش','القطعه بتتكلف كام','تعديل سعر قطعه','سعر القطعه','غير السعر','نسبه الربح','نسعر الموديل','سعر الجمله'],target:'#cp-sel',hint:'اختار الموديل، هتلاقي تكلفته، وتقدر تعدّل المصاريف الزيادة ونسبة الربح.'},
+{page:'users',title:'إضافة موظف وتحديد صفحاته',words:['مستخدم','موظف جديد','صلاحيه','حساب جديد','اضافه موظف','اعمل حساب لموظف','ضيف موظف','يوزر جديد'],target:'#us-add',hint:'اكتب الاسم واسم الدخول والباسورد، واختار صفحاته، وبعدين دوس هنا.'},
+{page:'users',title:'ريسيت باسورد موظف أو إيقافه',words:['ريسيت','الموظف نسي الباسورد','نسي الباسورد','وقف موظف','ايقاف حساب','تفعيل حساب','امنع موظف','تعديل صلاحيات','غير صلاحيات موظف','موظف مشي'],hint:'هتلاقي جنب كل موظف: الصلاحيات، ريسيت الباسورد، والإيقاف.'},
+{page:'backup',title:'تحميل نسخة احتياطية (باك أب)',words:['باك اب','باكاب','نسخه احتياطيه','احتياطي','احفظ نسخه','نسخه من الداتا','backup'],target:'#bk-all',hint:'دوس هنا، هتنزل نسخة كاملة على جهازك.'},
+{page:'backup',title:'استرجاع نسخة قديمة',words:['استرجاع نسخه','استرجع النسخه','الداتا اتمسحت','البيانات ضاعت','ريستور','restore','نسخ السيرفر'],target:'#s-backup h1',hint:'انزل لـ "استرجاع نسخة" أو "نسخ السيرفر التلقائية". اعمل باك أب الأول.'},
+{page:'backup',title:'تصدير جداول Excel',words:['اكسل','excel','تصدير','csv','شيت','جدول اكسل'],target:'#s-backup h1',hint:'انزل لتحت لـ "تصدير جداول (Excel)".'},
+{page:'log',title:'سجل العمليات (مين عمل إيه)',words:['سجل','العمليات','مين عدل','مين عمل','مين مسح','مين غير','مين مسح فاتوره','مين عدل الفاتوره','حد لعب في الداتا','سجل التعديلات','log'],hint:'هنا كل العمليات بالاسم والوقت.'},
+{page:'log',title:'أسئلة المساعد اللي ملهاش إجابة',words:['اسئله المساعد','المساعد مفهمش','سجل المساعد','اسئله ملهاش اجابه'],target:'#asq-card',hint:'هنا الأسئلة اللي المساعد مفهمهاش، علشان نزوّدها في الدليل.'}
 ];
 AS_GUIDE=AS_GUIDE.filter(function(e){var ok=PAGES.indexOf(e.page)>=0;if(!ok&&window.console)console.warn('assistant: unknown page dropped',e.page);return ok});
-var AS_NONE='مش لاقي حاجة زي كده في السيستم. جرّب كلمة تانية زي: فاتورة، مورد، مرتجع، باسورد.',AS_DENY='الحاجة دي في صفحة مش مسموحالك. لو محتاجها كلّم الأدمن.';
-function asNorm(s){s=String(s||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^؀-ۿa-z0-9]+/g,' ').trim();return s.split(' ').map(function(t){return t.length>4&&t.indexOf('ال')===0?t.slice(2):t}).join(' ')}
-function asOk(e){return can(e.page)&&(!e.admin||ME.role==='admin')}
-function asFind(text){var q=asNorm(text),qt=q.split(' ').filter(function(t){return t.length>=3}),res=[];if(!q)return res;
-AS_GUIDE.forEach(function(e){var sc=0;e.words.concat([e.title]).forEach(function(w){w=asNorm(w);if(!w)return;if((' '+q+' ').indexOf(' '+w+' ')>=0)sc+=3+w.length/20;else w.split(' ').forEach(function(wt){if(wt.length<3)return;qt.forEach(function(t){if(t===wt)sc+=1.5;else if(wt.indexOf(t)===0||t.indexOf(wt)===0)sc+=1})})});if(sc>0)res.push({e:e,s:sc})});
+var AS_NONE='مش لاقي حاجة زي كده في السيستم. جرّب كلمة تانية زي: فاتورة، مورد، مرتجع، باسورد.',AS_DENY='الحاجة دي في صفحة مش مسموحالك. لو محتاجها كلّم الأدمن.',AS_MORE='اكتبلي أكتر شوية، زي: فاتورة جديدة، مرتجع، أجور العمال.';
+/* Stop words (already normalized): filler words that never decide the intent. */
+var AS_STOP={};('في من علي عن الي ل ب و او ثم مع يا ده دي دا دول كده كدا ازاي ازاي ازاى فين امتي ليه ايه اي هو هي هم انا احنا انت انتي حضرتك عايز عاوز عايزه عاوزه عايزين محتاج محتاجه ممكن لو سمحت سمحتي معلش بس طيب طب يعني اعمل اعمله نعمل يعمل بعمل اعملي قولي قولي وريني ورينى فهمني عرفني اشوف شوف ابص لما اللي الي الا اول عشان علشان علي بتاع بتاعت بتاعه بتاعي اكتر شويه حاجه حاجات الحاجه مثلا لازم هو السيستم البرنامج تطبيق صفحه الصفحه مكان فيه فيها ازاى').split(' ').forEach(function(w){AS_STOP[w]=1});
+/* Synonyms: variant -> canonical token (both sides go through the same map). */
+var AS_SYN={};[
+['عميل','زبون','زباين','زبونه','عملا','عملاء','العميل','الزبون','كلاينت'],['تاجر','تجار','التاجر'],['فاتوره','فواتير','بون','بونات','فاتوره','فتوره','فاتورتي','الفاتوره','ايصال'],
+['مرتجع','مرتجعات','مرجوع','ارتجاع','راجعه','راجع','رجعلي','رجعت','رجع'],['مورد','موردين','الموردين','المورد','موردين'],['عامل','عمال','صنايعي','صنايعيه','صناعيه','صنايعيين','صنيعي','شغيل','شغيله','عماله','الصنايعيه','العمال','خياط','خياطين','خياطه'],
+['مصروف','مصاريف','مصروفات','المصاريف','مصارف'],['باسورد','باسوورد','باس','الباسورد','password','باسورض','باصورد','رقم سري','كلمه سر'],['فلوس','مبلغ','نقديه','كاش','الفلوس','قرشين','مصاري'],
+['قماش','اقمشه','القماش','خامه','خامات','الخامات','الخامه'],['مخزن','مخزون','مخازن','استوك','stock','المخزن','المخزون'],['اكسسوار','اكسسوارات','اكسسوارت','الاكسسوارات','اكسسورات'],['ربح','ارباح','مكسب','مكاسب','الارباح','الربح'],
+['قصه','قص','قصات','مقص','القص','القصه'],['موظف','موظفين','مستخدم','مستخدمين','يوزر','user','الموظف','الموظفين'],['صلاحيه','صلاحيات','الصلاحيات','برمشن','permission'],['دفعه','دفعات','الدفعه','دفعت','سددت','سداد'],
+['سلفه','سلف','سلفيه','السلفه'],['اجر','اجور','الاجور','مرتب','مرتبات','المرتبات','قبض','القبض','يوميه','يوميات','اليوميه'],['طباعه','طبع','اطبع','برنت','print','الطباعه','مطبعه'],['واتساب','واتس','whatsapp','الواتس','الواتساب'],
+['ايجار','الايجار','ايجارات'],['كهربا','كهرباء','الكهربا','الكهرباء'],['اكسل','excel','اكسيل','الاكسل'],['باك','باكاب','backup','باك اب'],['تكلفه','التكلفه','تكاليف','تكلف','بتتكلف'],['سعر','اسعار','السعر','الاسعار','تمن','التمن'],
+['قطعه','قطع','القطعه','القطع','حتت','حته','بيسه'],['بضاعه','البضاعه','بضايع','بضاعتي'],['جديد','جديده','جدد'],['ايميل','الايميل','ايميلات','email','جيميل','gmail','بريد'],['تعديل','عدل','اعدل','غير','اغير','تغيير','تعدل','تغير'],
+['مسح','امسح','حذف','احذف','شيل','اشيل'],['ضيف','اضيف','اضافه','زود','ازود','تسجيل','نزل'],['شهر','الشهر','شهور','الشهور'],['قفل','اقفل','تقفيل','نقفل','قفلت'],['تنبيه','تنبيهات','نبهني','نبه','تحذير'],
+['جرد','الجرد','اجرد'],['تطريز','التطريز','مطرز'],['ليبل','ليبلات','تيكت','تيكيت','بادج'],['زراير','زرار','زر'],['سوست','سوسته'],['خيط','خيوط','الخيط']
+].forEach(function(g){g.forEach(function(v){AS_SYN[v]=g[0]})});
+function asBasic(s){return String(s||'').toLowerCase().replace(/[ً-ْٰـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ء/g,'')
+.replace(/[٠-٩]/g,function(d){return String(d.charCodeAt(0)-1632)}).replace(/[^؀-ۿa-z0-9]+/g,' ').replace(/[،؛؟]/g,' ').replace(/(.)\1{2,}/g,'$1').replace(/\s+/g,' ').trim()}
+function asStem(t){var p=['وال','بال','فال','كال','لل','ال'];for(var i=0;i<p.length;i++)if(t.indexOf(p[i])===0&&t.length-p[i].length>=3){t=t.slice(p[i].length);break}
+if(t.length>=6&&/(ات|ين|ون)$/.test(t))t=t.slice(0,-2);else if(t.length>=5&&/(لي|ني|ها|هم)$/.test(t))t=t.slice(0,-2);return t}
+function asTok(s){var out=[];asBasic(s).split(' ').forEach(function(t){if(!t||AS_STOP[t]||/^[0-9]+$/.test(t))return;var c=AS_SYN[t];if(!c&&t.length>=4&&t[0]==='و'&&(AS_SYN[t.slice(1)]||AS_SYN[asStem(t.slice(1))]))c=AS_SYN[t.slice(1)]||AS_SYN[asStem(t.slice(1))];if(!c){var st=asStem(t);if(AS_STOP[st])return;c=AS_SYN[st]||st}if(c.length>=2&&out.indexOf(c)<0)out.push(c)});return out}
+function asNorm(s){return asTok(s).join(' ')}
+function asLev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;var prev=[],cur,i,j,lo;for(j=0;j<=b.length;j++)prev[j]=j;
+for(i=1;i<=a.length;i++){cur=[i];lo=i;for(j=1;j<=b.length;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));if(cur[j]<lo)lo=cur[j]}if(lo>max)return max+1;prev=cur}return prev[b.length]}
+/* How well query token q matches guide token p: 1 exact, 0.8/0.65 typo (1-2 letters), 0.7 prefix. */
+function asTokSc(q,p,live){if(q===p)return 1;var L=Math.min(q.length,p.length),max=L>=6?2:L>=4?1:0;
+if(max){var d=asLev(q,p,max);if(d<=max)return d===1?0.8:0.65}
+if(live&&q.length>=2&&p.indexOf(q)===0)return 0.7;if(q.length>=4&&p.length>=4&&(p.indexOf(q)===0||q.indexOf(p)===0))return 0.7;return 0}
+function asPrep(){AS_GUIDE.forEach(function(e){if(e._ph)return;var seen={};e._ph=[];e._rw=[];e.words.concat([e.title]).forEach(function(w){var t=asTok(w),k=t.join(' ');if(t.length&&!seen[k]){seen[k]=1;e._ph.push(t)}asBasic(w).split(' ').forEach(function(x){x=x.replace(/^ال(?=...)/,'');if(x.length>=2&&e._rw.indexOf(x)<0)e._rw.push(x)})})})}
+/* Rank entries for a query. live=true is the as-you-type mode (last word may be a 2-letter prefix). */
+function asRank(text,list,live){asPrep();var Q=asTok(text),res=[],frag=(asBasic(text).split(' ').pop()||'').replace(/^ال(?=..)/,'');if(!Q.length&&!(live&&frag.length>=2))return res;
+list.forEach(function(e){var best=0,sum=0,used={};e._ph.forEach(function(P){var tot=0,full=true;P.forEach(function(p){var m=0;Q.forEach(function(q,qi){var s=asTokSc(q,p,live&&qi===Q.length-1);if(s>m)m=s;if(s>=0.65)used[qi]=1});if(!m)full=false;tot+=m});
+var cov=tot/P.length;if(cov<0.5)return;var sc=(full||live?cov:cov*cov)*(1+0.25*(P.length-1));sum+=sc;if(sc>best)best=sc});
+if(!best&&live&&frag.length>=2&&e._rw.some(function(w){return w.indexOf(frag)===0}))best=sum=0.5;if(!best)return;var qc=Object.keys(used).length/Q.length,s=(best+Math.min(0.3,(sum-best)*0.1))*(0.7+0.3*qc);res.push({e:e,s:Math.round(s*1000)/1000})});
 return res.sort(function(a,b){return b.s-a.s})}
+function asOk(e){return can(e.page)&&(!e.admin||ME.role==='admin')}
+function asSplit(){var ok=[],no=[];AS_GUIDE.forEach(function(e){(asOk(e)?ok:no).push(e)});return {ok:ok,no:no}}
+var AS_TH=0.55,AS_SURE=0.7,AS_HI='أهلًا بيك! قولّي عايز تعمل إيه، زي: فاتورة جديدة، مرتجع، أجور العمال.',AS_GREET={};('ازيك ازيكم ازايك اهلا هلا سلام السلام عليكم صباح مساء خير الخير النور فل هاي hi hello شكرا متشكر تسلم تسلمي ميرسي تمام كويس الحمدلله حمدلله').split(' ').forEach(function(w){AS_GREET[w]=1});
+/* Decide the reply for a query (no DOM). kind: empty | none | deny | pick | ask | go */
+function asDecide(text){var raw=asBasic(text).split(' '),Q=asTok(text);if(raw.some(function(w){return AS_GREET[w]})){var rest=raw.filter(function(w){return !AS_GREET[w]&&w!=='عامل'&&w!=='عاملين'&&w!=='عامله'&&w!=='ايه'&&w!=='يا'&&!AS_STOP[w]});if(!rest.length)return {kind:'hi'};Q=asTok(rest.join(' '));text=rest.join(' ')}if(!Q.length)return {kind:'empty'};var g=asSplit(),A=asRank(text,g.ok),R=asRank(text,g.no),a=A[0],r=R[0];
+if(!a||a.s<AS_TH){if(r&&r.s>=AS_TH)return {kind:'deny',alt:[]};if(a&&Q.length===1&&a.s>=0.25)return {kind:'ask',list:A.slice(0,3).filter(function(x){return x.s>=0.25}).map(function(x){return x.e})};return {kind:'none'}}
+if(r&&r.s>a.s*1.25)return {kind:'deny',alt:a.s>=AS_SURE?[a.e]:[]};
+var close=A.filter(function(x){return x.s>=a.s*0.85}).slice(0,3);if(close.length>1)return {kind:'pick',list:close.map(function(x){return x.e})};
+if(a.s<AS_SURE)return {kind:'ask',list:A.slice(0,2).filter(function(x){return x.s>=AS_TH}).map(function(x){return x.e})};
+return {kind:'go',e:a.e,alt:A.slice(1,3).filter(function(x){return x.s>=a.s*0.6&&x.s>=AS_TH}).map(function(x){return x.e})}}
 var asTipT=null;
 function asUnmark(){clearTimeout(asTipT);var t=document.querySelector('.as-tip');if(t)t.parentNode.removeChild(t);Array.prototype.forEach.call(document.querySelectorAll('.as-hl'),function(x){x.classList.remove('as-hl')})}
 function asMark(e){asUnmark();var el=e.target?document.querySelector(e.target):null,miss=e.target&&!(el&&el.offsetWidth);if(!el||!el.offsetWidth)el=document.querySelector('#s-'+e.page+' h1');if(!el)return;
@@ -755,24 +810,45 @@ el.classList.add('as-hl');el.scrollIntoView({block:'center'});var tip=document.c
 var r=el.getBoundingClientRect(),w=Math.min(260,window.innerWidth-24),top=r.bottom+10;tip.style.maxWidth=w+'px';if(top+tip.offsetHeight>window.innerHeight-8)top=r.top-tip.offsetHeight-10;var left=Math.min(Math.max(12,r.right-tip.offsetWidth),window.innerWidth-tip.offsetWidth-12);tip.style.top=(top+window.pageYOffset)+'px';tip.style.left=(left+window.pageXOffset)+'px';
 asTipT=setTimeout(asUnmark,8000)}
 function asGo(e){if(PAGES.indexOf(e.page)<0){asSay(AS_NONE);return}if(!asOk(e)){asSay(AS_DENY);return}asOpen(false);
-var step=function(){if(e.tab){var t=document.querySelector(e.tab);if(t)t.click()}setTimeout(function(){asMark(e)},120)};
+var step=function(){if(e.tab){var t=document.querySelector(e.tab);if(t)t.click()}setTimeout(function(){asMark(e)},e.page==='log'?600:120)};
 if(location.hash!=='#'+e.page){location.hash='#'+e.page;setTimeout(step,250)}else{route();setTimeout(step,60)}}
 function asSay(html,me){var d=document.createElement('div');d.className='as-m '+(me?'as-u':'as-b');d.innerHTML=html;$('as-log').appendChild(d);$('as-log').scrollTop=$('as-log').scrollHeight;return d}
-function asBtn(e){return '<button type="button" class="as-go" data-g="'+AS_GUIDE.indexOf(e)+'">↩ '+esc(e.title)+'</button>'}
-function asAsk(text){text=String(text||'').trim().slice(0,200);if(!text)return;asSay(esc(text),1);var res=asFind(text);if(!res.length){asSay(AS_NONE);return}
-var top=res[0],okR=res.filter(function(r){return asOk(r.e)});
-if(!asOk(top.e)){var same=okR.filter(function(r){return r.s>=top.s});asSay(AS_DENY+(same.length?'<div class="note" style="margin-top:6px">ممكن تقصد:</div>'+same.slice(0,2).map(function(r){return asBtn(r.e)}).join(''):''));return}
-var alt=okR.slice(1,3).filter(function(r){return r.s>=top.s*0.6});asSay('حاضر، هفتحلك: <b>'+esc(top.e.title)+'</b>'+(alt.length?'<div class="note" style="margin-top:6px">أو يمكن تقصد:</div>'+alt.map(function(r){return asBtn(r.e)}).join(''):''));asGo(top.e)}
-function asChips(){var seen={},h='';AS_GUIDE.forEach(function(e){if(seen[e.page]||e.page==='dashboard'||!asOk(e))return;seen[e.page]=1;h+=asBtn(e).replace('as-go','as-chip')});$('as-chips').innerHTML=h}
-function asOpen(o){var p=$('as-panel');if(o===undefined)o=p.hidden;p.hidden=!o;$('as-fab').setAttribute('aria-expanded',o?'true':'false');if(o){asChips();if(!$('as-log').children.length)asSay('أهلًا '+esc(ME.name)+'! اكتب اللي عايز تعمله، وأنا أفتحلك الصفحة وأوريك الزرار.');setTimeout(function(){$('as-in').focus()},30)}}
-function asInit(){var w=document.createElement('div');w.innerHTML='<button type="button" id="as-fab" aria-controls="as-panel" aria-expanded="false" aria-label="المساعد: عايز تعمل إيه؟">💬 مساعد</button><div id="as-panel" role="dialog" aria-labelledby="as-ttl" hidden><div class="as-head"><b id="as-ttl">عايز تعمل إيه؟</b><button type="button" id="as-x" aria-label="قفل المساعد">✖</button></div><div id="as-log" aria-live="polite"></div><div id="as-chips"></div><form id="as-form" autocomplete="off"><input id="as-in" maxlength="200" placeholder="مثلاً: فاتورة جديدة، مرتجع، باسورد" aria-label="اكتب اللي عايز تعمله"><button type="submit">اسأل</button></form></div>';
+function asBtn(e,cls){return '<button type="button" class="'+(cls||'as-go')+'" data-g="'+AS_GUIDE.indexOf(e)+'">↩ '+esc(e.title)+'</button>'}
+function asBtns(l){return l.map(function(e){return asBtn(e)}).join('')}
+var asLogged={};
+function asLog(text){var k=asNorm(text);if(!k||asLogged[k]||!window.__api)return;asLogged[k]=1;window.__api('asq_add',{q:String(text).slice(0,160)}).then(function(){},function(){})}
+function asAsk(text){text=String(text||'').trim().slice(0,200);if(!text)return;asSay(esc(text),1);asSug('');var d=asDecide(text);
+if(d.kind==='empty'){asSay(AS_MORE);return}if(d.kind==='hi'){asSay(AS_HI);return}
+if(d.kind==='none'){asSay(AS_NONE);asLog(text);return}
+if(d.kind==='deny'){asSay(AS_DENY+(d.alt.length?'<div class="note" style="margin-top:6px">ممكن تقصد:</div>'+asBtns(d.alt):''));return}
+if(d.kind==='pick'){asSay('تقصد أنهي واحدة؟'+asBtns(d.list));return}
+if(d.kind==='ask'){asSay('مش متأكد قوي. تقصد:'+asBtns(d.list));return}
+asSay('حاضر، هفتحلك: <b>'+esc(d.e.title)+'</b>'+(d.alt.length?'<div class="note" style="margin-top:6px">أو يمكن تقصد:</div>'+asBtns(d.alt):''));asGo(d.e)}
+/* Live suggestions while typing (allowed entries only). */
+var asSugI=-1,asSugT=null;
+function asSug(v){var box=$('as-sug'),inp=$('as-in');asSugI=-1;inp.removeAttribute('aria-activedescendant');
+var l=asBasic(v).replace(/ /g,'').length>=2?asRank(v,asSplit().ok,true).filter(function(x){return x.s>=0.3}).slice(0,5):[];
+box.innerHTML=l.map(function(x,i){return '<button type="button" role="option" id="as-o'+i+'" class="as-opt" data-g="'+AS_GUIDE.indexOf(x.e)+'">'+esc(x.e.title)+'</button>'}).join('');
+box.hidden=!l.length;inp.setAttribute('aria-expanded',l.length?'true':'false');$('as-chips').hidden=!!String(v).trim()}
+function asSugMove(dir){var o=$('as-sug').querySelectorAll('.as-opt');if(!o.length)return false;if(asSugI>=0)o[asSugI].classList.remove('on');asSugI=(asSugI+dir+o.length)%o.length;o[asSugI].classList.add('on');$('as-in').setAttribute('aria-activedescendant',o[asSugI].id);return true}
+function asChips(){var seen={},h='';AS_GUIDE.forEach(function(e){if(seen[e.page]||e.page==='dashboard'||!asOk(e))return;seen[e.page]=1;h+=asBtn(e,'as-chip')});$('as-chips').innerHTML=h}
+function asOpen(o){var p=$('as-panel');if(o===undefined)o=p.hidden;p.hidden=!o;$('as-fab').setAttribute('aria-expanded',o?'true':'false');if(o){asChips();asSug($('as-in').value);if(!$('as-log').children.length)asSay('أهلًا '+esc(ME.name)+'! اكتب اللي عايز تعمله بكلامك، زي "الزبون رجّعلي قطع" أو "عايز أطلّع بون"، وأنا أفتحلك الصفحة وأوريك الزرار.');setTimeout(function(){$('as-in').focus()},30)}}
+function asPick(e){asSay(esc(e.title),1);asSug('');$('as-in').value='';asGo(e)}
+function asInit(){var w=document.createElement('div');w.innerHTML='<button type="button" id="as-fab" aria-controls="as-panel" aria-expanded="false" aria-label="المساعد: عايز تعمل إيه؟">💬 مساعد</button><div id="as-panel" role="dialog" aria-labelledby="as-ttl" hidden><div class="as-head"><b id="as-ttl">عايز تعمل إيه؟</b><button type="button" id="as-x" aria-label="قفل المساعد">✖</button></div><div id="as-log" aria-live="polite"></div><div id="as-chips"></div><div id="as-sug" role="listbox" aria-label="اقتراحات" hidden></div><form id="as-form" autocomplete="off"><input id="as-in" maxlength="200" role="combobox" aria-autocomplete="list" aria-controls="as-sug" aria-expanded="false" placeholder="اكتب بكلامك: الزبون رجّعلي قطع..." aria-label="اكتب اللي عايز تعمله"><button type="submit">اسأل</button></form></div>';
 while(w.firstChild)document.body.appendChild(w.firstChild);
 $('as-fab').onclick=function(){asOpen()};$('as-x').onclick=function(){asOpen(false);$('as-fab').focus()};
-$('as-form').onsubmit=function(ev){ev.preventDefault();var v=$('as-in').value;$('as-in').value='';asAsk(v)};
-$('as-panel').onclick=function(ev){var b=ev.target.closest&&ev.target.closest('[data-g]');if(b){var e=AS_GUIDE[+b.getAttribute('data-g')];if(e){asSay(esc(e.title),1);asGo(e)}}};
-document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){if(!$('as-panel').hidden){asOpen(false);$('as-fab').focus()}asUnmark()}});
-document.addEventListener('click',function(ev){var p=$('as-panel');if(!p.hidden&&!p.contains(ev.target)&&ev.target!==$('as-fab'))asOpen(false);if(!ev.target.closest||!ev.target.closest('.as-go,.as-chip,#as-form'))setTimeout(function(){if(document.querySelector('.as-tip'))asUnmark()},0)},true);
+$('as-form').onsubmit=function(ev){ev.preventDefault();var o=$('as-sug').querySelectorAll('.as-opt');if(asSugI>=0&&o[asSugI]){var e=AS_GUIDE[+o[asSugI].getAttribute('data-g')];if(e){asPick(e);return}}var v=$('as-in').value;$('as-in').value='';asAsk(v)};
+$('as-in').oninput=function(){var v=this.value;clearTimeout(asSugT);asSugT=setTimeout(function(){asSug(v)},120)};
+$('as-in').onkeydown=function(ev){if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){if(asSugMove(ev.key==='ArrowDown'?1:-1))ev.preventDefault()}};
+$('as-panel').onclick=function(ev){var b=ev.target.closest&&ev.target.closest('[data-g]');if(b){var e=AS_GUIDE[+b.getAttribute('data-g')];if(e)asPick(e)}};
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){if(!$('as-sug').hidden&&document.activeElement===$('as-in')){asSug('');$('as-chips').hidden=false;return}if(!$('as-panel').hidden){asOpen(false);$('as-fab').focus()}asUnmark()}});
+document.addEventListener('click',function(ev){var p=$('as-panel');if(!p.hidden&&!p.contains(ev.target)&&ev.target!==$('as-fab'))asOpen(false);if(!ev.target.closest||!ev.target.closest('.as-go,.as-chip,.as-opt,#as-form'))setTimeout(function(){if(document.querySelector('.as-tip'))asUnmark()},0)},true);
 }
+/* Admin: unmatched assistant queries, shown at the bottom of the operations log page. */
+function asqRender(S){if(!isAdmin()||!window.__api)return;var c=document.createElement('div');c.className='card scroll';c.id='asq-card';c.innerHTML='<h2>🤖 أسئلة المساعد اللي ملهاش إجابة</h2><div class="note">جاري التحميل...</div>';S.appendChild(c);
+window.__api('asq_list').then(function(L){c.innerHTML='<h2>🤖 أسئلة المساعد اللي ملهاش إجابة</h2><div class="note">دي أسئلة الناس كتبتها والمساعد مفهمهاش. ضيف كلماتها للدليل، وبعدين دوس "اتحلت".</div>'+(L.length?'<table><thead><tr><th>السؤال</th><th>مين سأل</th><th>كام مرة</th><th>آخر مرة</th><th></th></tr></thead><tbody>'+L.map(function(x){return '<tr><td>'+esc(x.q)+'</td><td>'+(x.role==='admin'?'أدمن':'موظف')+'</td><td>'+fmt(x.hits)+'</td><td>'+new Date(x.last_at).toLocaleString('en-GB')+'</td><td><button type="button" class="ghost" data-asq="'+x.id+'">✔ اتحلت</button></td></tr>'}).join('')+'</tbody></table>':'<div class="empty">مفيش أسئلة لسه. المساعد فاهم كل اللي اتسأل.</div>');
+c.onclick=function(ev){var id=ev.target.getAttribute&&ev.target.getAttribute('data-asq');if(!id)return;ev.target.disabled=true;window.__api('asq_del',{id:+id}).then(function(){var tr=ev.target.closest('tr');if(tr)tr.parentNode.removeChild(tr)},function(){ev.target.disabled=false;alert('مقدرناش نمسحه، جرّب تاني.')})}},
+function(){c.innerHTML='<h2>🤖 أسئلة المساعد اللي ملهاش إجابة</h2><div class="note">مقدرناش نحمّلها دلوقتي.</div>'})}
 function stgRender(){var M=window.__ME||ME,w=[M.name];if(M.username&&M.username!==M.name)w.push("اسم الدخول: "+M.username);w.push(ME.role==="admin"?"أدمن":"موظف");$("set-who").textContent=w.join(" — ");$("set-mail").textContent=ME.email?("مربوط: "+ME.email):"لسه مش مربوط. لو نسيت الباسورد يوصلك كود عليه";$("set-theme").value=document.documentElement.getAttribute("data-theme")||""}
 function route(){if(!ME)return;
 var p=(location.hash||'#dashboard').slice(1);

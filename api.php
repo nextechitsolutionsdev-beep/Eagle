@@ -197,6 +197,16 @@ function admin_by_login(string $login) {
   return q("SELECT * FROM users WHERE role = 'admin' AND active = 1 AND email IS NOT NULL AND (username = ? OR email = ?) LIMIT 1", [$login, $login])->fetch();
 }
 function clean_un($s): string { return strtolower(trim((string)$s)); }
+// Duplicate key for assistant queries: same Arabic letter unification as asBasic() in index.html.
+function asq_norm(string $s): string {
+  $s = mb_strtolower($s);
+  $s = preg_replace('/[\x{064B}-\x{0652}\x{0670}\x{0640}]/u', '', $s);
+  $s = strtr($s, ['أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ٱ' => 'ا', 'ة' => 'ه', 'ى' => 'ي', 'ؤ' => 'و', 'ئ' => 'ي', 'ء' => '',
+    '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']);
+  $s = preg_replace('/[^\x{0600}-\x{06FF}a-z0-9]+|[\x{060C}\x{061B}\x{061F}]/u', ' ', $s);
+  $s = preg_replace('/(.)\1{2,}/u', '$1', $s);
+  return mb_substr(trim(preg_replace('/\s+/u', ' ', $s)), 0, 120);
+}
 function valid_un(string $un): bool { return (bool)preg_match('/^[a-z0-9._-]{2,40}$/', $un); }
 function clean_pages($p): array {
   return is_array($p) ? array_values(array_unique(array_filter(array_map('strval', $p), fn($x) => in_array($x, PAGES, true)))) : [];
@@ -489,7 +499,39 @@ try {
     out(['data' => true]);
   }
 
+  // Assistant query it could not answer (the page sends only no-match queries, never restricted ones).
+  // Caps: 160 chars, 30 logs per user per hour, 500 distinct rows in total (old rows still count hits).
+  case 'asq_add': {
+    $me = need_user();
+    $raw = trim(preg_replace('/\s+/u', ' ', mb_substr((string)($in['q'] ?? ''), 0, 160)));
+    $norm = asq_norm($raw);
+    if ($norm === '') fail('bad_query');
+    $pdo = db(); $pdo->beginTransaction();
+    $r = q('SELECT n, win_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR AS fresh FROM unmatched_rate WHERE user_id = ? FOR UPDATE', [$me['id']])->fetch();
+    if ($r && $r['fresh'] && (int)$r['n'] >= 30) { $pdo->rollBack(); fail('rate_limited', 429); }
+    q('INSERT INTO unmatched_rate (user_id, n, win_at) VALUES (?, 1, UTC_TIMESTAMP())
+       ON DUPLICATE KEY UPDATE n = IF(win_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR, n + 1, 1),
+                               win_at = IF(win_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR, win_at, UTC_TIMESTAMP())', [$me['id']]);
+    $role = $me['role'] === 'admin' ? 'admin' : 'user';
+    $hit = q('UPDATE unmatched_queries SET hits = hits + 1, qraw = ?, last_at = UTC_TIMESTAMP() WHERE qnorm = ? AND role = ?', [$raw, $norm, $role])->rowCount();
+    if (!$hit && (int)q('SELECT COUNT(*) FROM unmatched_queries')->fetchColumn() < 500) {
+      q('INSERT IGNORE INTO unmatched_queries (qnorm, qraw, role, first_at, last_at) VALUES (?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())', [$norm, $raw, $role]);
+    }
+    $pdo->commit();
+    out(['data' => true]);
+  }
+
   // ── admin only ──
+  case 'asq_list':
+    need_admin();
+    out(['data' => array_map(fn($r) => ['id' => (int)$r['id'], 'q' => $r['qraw'], 'role' => $r['role'], 'hits' => (int)$r['hits'], 'last_at' => $r['last_at']],
+      q('SELECT id, qraw, role, hits, ' . iso('last_at') . ' AS last_at FROM unmatched_queries ORDER BY hits DESC, last_at DESC LIMIT 200')->fetchAll())]);
+
+  case 'asq_del':
+    need_admin();
+    q('DELETE FROM unmatched_queries WHERE id = ?', [(int)($in['id'] ?? 0)]);
+    out(['data' => true]);
+
   case 'log_list': {
     need_admin();
     $L = q('SELECT ' . iso('at') . ' AS at, user_name, w, a, n, d FROM oplog ORDER BY id DESC LIMIT 1500')->fetchAll();
