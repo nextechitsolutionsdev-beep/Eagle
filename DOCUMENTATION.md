@@ -83,6 +83,8 @@ open page ─► token? ─no─► needs_setup → login / "create owner" scree
 ```
 
 - **Concurrency (optimistic locking):** every key has a `version`. The browser sends the version its data is based on. If someone saved after it, `kv_put` returns `409 conflict` and the browser stops sending that key until the page is refreshed. **Nobody's work is overwritten silently.** Two first saves of a brand-new key at the same moment are also caught (only one wins).
+- **A save made while the same key is uploading** is not lost: `GEN[k]` counts the saves of each key, and when an upload finishes the key stays dirty (and is sent again) if it was saved meanwhile. Before 2026-12-09 that second save was marked as sent and never reached the server.
+- **The operations log follows the save:** `save()` calls `__sync(k)` first, then the audit; `logA(..., k)` hands the line to `window.__logK(k, line)`, which queues it in `eagle_logq` while `k` is waiting to upload and sends it only after `kv_put` succeeds. On `conflict` / `forbidden` the queued lines are dropped (the conflict writes its own "تعديل ما اتحفظش" line); with no internet they wait. Log lines that are not about a key (login, users, backup) are sent at once.
 - **Change notices:** `ver` returns `[key, version, editor name]` for the readable keys. If a version is newer than the page's copy, a banner appears. If you come back to a tab that was in the background and you have no unsaved edits, it reloads itself.
 - **Working without internet:** same as before (`eagle_me` + `fx_*` + `eagle_dirty`).
 - **Moving old data:** same as before (upload prompt on first admin login + JSON restore on the backup page).
@@ -102,7 +104,7 @@ open page ─► token? ─no─► needs_setup → login / "create owner" scree
 | `fx_sp` | supplier payments `{s,d,amt,m,note}` |
 | `fx_set` | stock alert settings `{lf, lp}` |
 | `eagle_tok` | login token (not synced) |
-| `eagle_ver`, `eagle_dirty`, `eagle_me` | sync bookkeeping (not synced) |
+| `eagle_ver`, `eagle_dirty`, `eagle_logq`, `eagle_me` | sync bookkeeping (not synced). `eagle_logq` = log lines waiting for their key's save |
 
 ## 5. The database (`mysql/schema.sql`)
 All times are stored in **UTC**, and the API returns them as ISO strings ending in `Z`.
@@ -187,13 +189,15 @@ Unchanged by the move:
 1. **Suppliers ledger (raw materials)** `#suppliers`: goes into inventory automatically.
 2. **Inventory** `#inventory`: raw materials (in − cut = available, average price, stock value), finished products per piece/model/colour, and stock alerts.
 3. **Accessories / printing** `#accessories` `#printing`: the model field spreads the cost across models.
-4. **Expenses** `#expenses`: wages with advances and deductions, an employee report, workplace expenses, and closing the month.
+4. **Expenses** `#expenses`: wages with advances and deductions, an employee report, workplace expenses, and closing the month. Closing the current month (or a later one) before it ends shows a warning first: anything added afterwards counts on the next month.
 5. **Clients ledger** `#clients`: invoices starting at 1000 with discounts, printed Arabic invoice + PDF + WhatsApp, trader accounts (FIFO), payments, returns, and account statements.
+   - **Stock warning:** saving an invoice that needs more than the finished stock (`stShort()`, same sums as the stock table, `stGroups()`) asks first and lists the lines; the owner can still save. A line without a colour is checked against all colours of its model. Editing an invoice leaves its own old quantities out.
+   - **Return price:** filled in by itself with the unit price the client really paid, line and invoice discounts taken off (`lastPrice()`): from the invoice number written in the return form if it has the piece, else the client's latest invoice that has it, the same colour first. Changing the colour or the invoice number updates it, unless the price was typed by hand.
 6. **Cutting** `#cutting`: internal cuts deduct fabric and add pieces by colour; external cuts become income.
 7. **Cost per piece** `#costs` (owner only).
 8. **Supplier accounts** `#supaccts`.
-9. **Profits** `#accounts` (owner only).
-10. **Administration:** users and permissions, backup (JSON + CSV + server copies), operations log, dashboard.
+9. **Profits** `#accounts` (owner only). With a date range, dated rows count by day, and each month's wages count by the share of the month's days inside the range (wages are monthly; before 2026-12-09 a 2-day range counted the whole month).
+10. **Administration:** users and permissions, backup (JSON + 9 CSVs: suppliers, supplier payments, accessories, printing, invoices, trader payments, returns, cutting, expenses + server copies), operations log, dashboard.
 11. **Settings** `#settings` (everyone): light/dark per device, change own password, admin recovery email.
 12. **Assistant "عايز تعمل إيه؟"** (floating 💬 button; branch `feature/assistant`, see 7.1).
 
@@ -207,7 +211,8 @@ A floating **💬 مساعد** button opens a small panel. The user types in the
   2. Drop stop words (`AS_STOP`: في، من، عايز، ممكن، إزاي، فين، لو سمحت...) and pure numbers.
   3. Light stemming (`asStem`: ال/بال/وال/لل prefixes, ات/ين/ون and لي/ني suffixes), then synonyms (`AS_SYN`: زبون/عميل، بون/فاتورة، صنايعية/عمال، مصاريف/مصروف...). Both the guide and the query go through the same steps.
   4. Each guide phrase is scored against the query: exact word 1, typo 0.8 (1 letter) / 0.65 (2 letters, words of 6+ letters; Levenshtein `asLev`), prefix 0.7. A phrase counts only if at least half of it matches; longer full phrases score higher; covering more of the query adds a bonus.
-- **Decision** (`asDecide`): score ≥ 0.7 → open and highlight right away (plus up to 2 "أو يمكن تقصد" buttons). Two or three results within 15% → "تقصد أنهي واحدة؟" buttons. 0.55–0.7, or one vague word like "حساب" → "مش متأكد قوي" buttons. Greetings get a friendly reply. Only stop words → "اكتبلي أكتر شوية".
+- **Decision** (`asDecide`): score ≥ 0.7 → open and highlight right away (plus up to 2 "أو يمكن تقصد" buttons). Two or three results within 15% → "تقصد أنهي واحدة؟" buttons. 0.55–0.7, or one vague word like "حساب" → "مش متأكد قوي" buttons. Greetings, thanks ("شكرًا يا باشا") and help requests ("ممكن تساعدني") get a friendly reply (`AS_GREET`). "عامل/عاملة إيه" is read as "how is it going" and dropped before matching (`AS_HOW` + `AS_WHAT`), so it never opens the workers' wages. Only stop words → "اكتبلي أكتر شوية".
+- **Print vs. the printing ledger:** the verb "اطبع" (`AS_SYN` group `print`) goes to printing an invoice; "الطباعة" / "مطبعة" go to 🖨️ دفتر الطباعة. Keep these synonym groups apart. The group's first word (its canonical token) is `print` on purpose: with `اطبع` as canonical, "أطلّع بون" was taken as a 1-letter typo of "اطبع البون".
 - **Live suggestions** while typing (from 2 letters, up to 5, arrow keys + Enter), then the quick chips when the box is empty.
 - **Permissions:** `asOk(e)` = `can(page)` (plus admin for `admin:1`). Suggestions, chips and results use **only allowed entries**. Restricted entries are used only to choose the reply "الحاجة دي في صفحة مش مسموحالك…", with **no page name and no button**. `route()` and the PHP permissions still apply as before.
 - **Unmatched queries:** a query that matches nothing at all (not a restricted one) is sent once per session to `asq_add`. The admin sees them, most frequent first, at the bottom of 📜 سجل العمليات ("🤖 أسئلة المساعد اللي ملهاش إجابة"), adds their words to `AS_GUIDE`, then presses "✔ اتحلت" (`asq_del`).
@@ -243,12 +248,22 @@ Fixed during it: the dashboard "total purchases" showed the demo number with no 
 **Staging walk-through (2026-12-05)**, on the live staging site with build `2026-12-05.5`. The test data was left there on purpose: 6 supplier rows, accessories/printing, 4 cuts (T100, J200, H300 and external X50), invoices #1000–#1003 with payments, a return and an edit, wages and place expenses, cost per piece for 3 models, and 4 employee accounts (purchases, cutting, sales, store). The accounts are on the owner's Notion page, not in the repo. Checked: every page's totals, discounts (line + invoice, % and amount), FIFO payments, invoice edit updating stock, alerts, profits with a date filter, stopping/reactivating a user, password reset, permission changes taking effect at once, each employee seeing only their pages (the server refuses the rest), JSON backup + CSV export (BOM), the log with user filter, printing.
 Fixed during it: negative numbers showed as `600-` in RTL (now `-600`); the cost page wrote one log line per keystroke (now one per edit); `/` was cached by browsers after a deploy (nginx `no-cache`); **manual stock added by a store-only user was rejected** (moved to its own key `fx_stock`, writable by inventory).
 
+**Full journey through every ledger (2026-12-09)**, local MySQL 8.4, branch `feature/assistant`, two browser sessions (owner + a cutting-only user): suppliers (21,700), inventory (180 m, average 50.67, value 9,120), accessories and printing spread over models, internal and external cutting, cost per piece (81.3 → 109.56 with extras 10 and margin 20%), invoice #1000 = 3,131.2 (line + invoice discounts, numbers in words), deleting an invoice restores stock, print / PDF / WhatsApp, payments and returns (FIFO), supplier accounts (23,850), wages / advances / deductions, place expenses, closing a month, profits with a date filter, JSON backup + restore, CSVs with BOM, users (add with pages, stop, reset), the log, the change notice within 10s and a conflict between the two users.
+Fixed during it (build `2026-12-09.2-assistant`), each checked again in the browser:
+- **a save made while the same key was uploading was lost** (marked as sent, never reached the server): now `GEN` (§4.3). Checked with a 3s slow upload: both rows reach MySQL;
+- the log wrote "أضاف" for a save the server then refused: log lines now wait for the save (`eagle_logq`). Checked: conflict (only "تعديل ما اتحفظش"), no internet (sent after it comes back), the cost page's delayed line;
+- invoices sold more than the stock without a word (black went to -70): now a warning (`stShort()`). Checked: one colour over, a line without a colour against the model's total, an unknown item, editing an invoice (its own quantities left out), cancel saves nothing;
+- the return price took the last line of the same piece and model, ignoring the colour, the invoice number and the discounts (110 for a red line sold at 109.56 with a 50 EGP invoice discount): now 107.84 (`lastPrice()`);
+- closing a month before it ends gave no warning (December was closed on the 9th);
+- the profits date filter counted a whole month's wages for a 2-day range (10,800 → now 696.77 = 2/31);
+- no CSV for returns and supplier payments (now 9 CSVs).
+Left as is (small): the cost page's warning ignores printing for a model that was never cut; the stock alert uses one threshold for metres and kilos.
+
 **Not tested yet:**
 - sending through real Gmail SMTP on the server;
 - printing from a real phone (only the print CSS was checked);
 - building the Docker image and running it on Dokploy (no Docker on the dev machine);
-- PDF, WhatsApp and printing on phones;
-- a full journey through every ledger.
+- PDF, WhatsApp and printing on phones.
 
 ## 9. How to run it locally
 You need PHP 8 with `pdo_mysql`, plus any MySQL/MariaDB.

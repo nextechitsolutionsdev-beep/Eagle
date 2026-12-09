@@ -503,7 +503,9 @@ try {
   // Caps: 160 chars, 30 logs per user per hour, 500 distinct rows in total (old rows still count hits).
   case 'asq_add': {
     $me = need_user();
-    $raw = trim(preg_replace('/\s+/u', ' ', mb_substr((string)($in['q'] ?? ''), 0, 160)));
+    $q = $in['q'] ?? '';
+    if (!is_string($q)) fail('bad_query');
+    $raw = trim(preg_replace('/\s+/u', ' ', mb_substr($q, 0, 160)));
     $norm = asq_norm($raw);
     if ($norm === '') fail('bad_query');
     $pdo = db(); $pdo->beginTransaction();
