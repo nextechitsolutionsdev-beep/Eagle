@@ -87,6 +87,7 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
   node -e "const h=require('fs').readFileSync('index.html','utf8');const re=/<script>([\s\S]*?)<\/script>/g;let m,i=0;while((m=re.exec(h))){i++;try{new Function(m[1]);console.log('script',i,'OK')}catch(e){console.log('script',i,'ERR',e.message)}}"
   ```
 - After editing `api.php`: `php -l api.php`.
+- **The look** (DOCUMENTATION.md §4.5): colours only through the CSS variables at the top of `<style>` (JS inline styles use `--dn --tx --grt --pr --ok --gdt --gd --mu --hd --bd`, never rename them). Gold `.add` = the one main action of a form. Keep the emoji. Don't restyle `.paper` or the print rules: they are the printed invoice and the PDF. Eagle is **always light, for everyone** (the owner's choice): no dark mode, no light/dark setting. Check a visual change at phone width (375) and laptop width.
 
 ## Testing locally
 - MySQL 8.4 is installed on this machine at `C:\Program Files\MySQL\MySQL Server 8.4\bin` (no service). For a throwaway server: `mysqld --no-defaults --initialize-insecure --datadir=<temp>`, then run it on a spare port (e.g. 3317). Create a database (e.g. `eagle_staging`) and a user for it.
@@ -105,5 +106,6 @@ A management system for a clothing factory called Eagle: suppliers, inventory, a
 - 2026-12-05: admin email recovery added on `staging` (tested locally); needs the `EAGLE_SMTP_*` env vars in Dokploy and a real Gmail test.
 - 2026-12-05: full walk-through on staging (build `.5`), test data and 4 employee accounts left there (accounts on the Notion page). Fixed: manual stock now in its own key `fx_stock` so store staff can save it.
 - 2026-12-09 (branch `feature/assistant`, build `2026-12-09.2-assistant`, local only): full journey through every ledger. Fixed: a save made during an upload of the same key was lost, the log now waits for the save, a warning when an invoice needs more than the stock, the return price (colour, invoice number, discounts), a warning when closing a month early, wages by days in the profits filter, CSVs for returns and supplier payments (DOCUMENTATION.md §8).
+- 2026-12-09 (same branch, builds `2026-12-09.3` to `.5-assistant`, local only): new look in the logo's navy and gold, the device's own font, key figures under a navy rule, the side menu stays open on laptops, invoice lines become a small form on phones. Emoji kept; the invoice paper, print and PDF unchanged. Since `.5` always light for everyone: dark mode and its setting removed (DOCUMENTATION.md §4.5).
 - Not confirmed yet: real phones (PDF, WhatsApp, printing) and real Gmail SMTP.
 - **Production is not created yet.** Next: finish testing staging → merge `staging` into `main` (after the owner's OK) → create `eagle-prod` + `eagle-db` with the real domain and HTTPS (`DEPLOY.md` §6). See DOCUMENTATION.md §11.

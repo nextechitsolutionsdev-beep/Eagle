@@ -106,6 +106,18 @@ open page ─► token? ─no─► needs_setup → login / "create owner" scree
 | `eagle_tok` | login token (not synced) |
 | `eagle_ver`, `eagle_dirty`, `eagle_logq`, `eagle_me` | sync bookkeeping (not synced). `eagle_logq` = log lines waiting for their key's save |
 
+### 4.5 The look (CSS, since build `2026-12-09.3-assistant`)
+All the styling is the one `<style>` block at the top of `index.html`. The idea: a well-kept ledger in the logo's colours, navy `#0F2747` and gold `#E0A526`.
+- **Always light, for everyone** (the owner's choice, build `2026-12-09.5-assistant`): there is no dark mode and no light/dark setting, and a phone set to dark is ignored. `<meta name="color-scheme" content="only light">` and `:root{color-scheme:only light}` keep the browser's own parts (date pickers, scrollbars) light and ask phone browsers not to darken the page by themselves.
+- **Colours are variables only**, set at the top of `<style>`. JS inline styles use `--dn --tx --grt --pr --ok --gdt --gd --mu --hd --bd`, so **never rename a variable**; add a new one instead.
+- **Font:** the device's own font (`system-ui`, Segoe UI, Noto Sans Arabic, Tahoma). Nothing to download, works offline. Numbers use `tabular-nums` so columns line up.
+- **Gold = the one main action of a form** (`.add`: save, add, log in), navy text on gold. `.edit` is a quiet outline, `.del` red text, `.cancel` / `.ghost` plain. Don't add a second gold button to a form.
+- **Key figures** (`.stats` / `.stat`, e.g. the dashboard) are not boxes: a navy rule over a big number and a small label. `fitStats()` still shrinks long numbers. **Totals** (`tfoot`) sit over a double rule, like a paper ledger.
+- The emoji stay as the icons (menu, titles, dashboard shortcuts in a 42px square).
+- **Phone first:** inputs and buttons are at least 44–52px tall. Wide tables scroll sideways with a soft shade at the edge (`.scroll`), one line per entry. On phones (≤600px) the invoice lines (`#cl-items`) turn into a small form per line; the labels come from CSS (`td:nth-child(n)::before`), so **if `clRows()` changes its columns, change those labels too**.
+- **Laptop (≥1100px):** the menu stays open at the side and the ☰ button hides; main buttons stop at 340px wide. From 700px the dashboard shows its 8 figures and 8 shortcuts as two rows of 4.
+- **The invoice / statement paper (`.paper`) and the print rules keep their old look on purpose** (they make the printout and the PDF). `.modal .box` uses 15px padding + 1px border = the old 16px, so the paper keeps its exact width. Checked on 2026-12-09 by comparing every element's computed style under the old and new CSS: no difference on screen, in the PDF capture or in print, at phone and laptop width.
+
 ## 5. The database (`mysql/schema.sql`)
 All times are stored in **UTC**, and the API returns them as ISO strings ending in `Z`.
 
@@ -198,7 +210,7 @@ Unchanged by the move:
 8. **Supplier accounts** `#supaccts`.
 9. **Profits** `#accounts` (owner only). With a date range, dated rows count by day, and each month's wages count by the share of the month's days inside the range (wages are monthly; before 2026-12-09 a 2-day range counted the whole month).
 10. **Administration:** users and permissions, backup (JSON + 9 CSVs: suppliers, supplier payments, accessories, printing, invoices, trader payments, returns, cutting, expenses + server copies), operations log, dashboard.
-11. **Settings** `#settings` (everyone): light/dark per device, change own password, admin recovery email.
+11. **Settings** `#settings` (everyone): change own password, admin recovery email. (The light/dark choice was removed on 2026-12-09: Eagle is always light.)
 12. **Assistant "عايز تعمل إيه؟"** (floating 💬 button; branch `feature/assistant`, see 7.1).
 
 ### 7.1 The assistant (local, rule-based, no AI)
@@ -259,6 +271,10 @@ Fixed during it (build `2026-12-09.2-assistant`), each checked again in the brow
 - no CSV for returns and supplier payments (now 9 CSVs).
 Left as is (small): the cost page's warning ignores printing for a model that was never cut; the stock alert uses one threshold for metres and kilos.
 
+**New look (2026-12-09, build `2026-12-09.3-assistant`)**, see §4.5. Checked in the browser at phone width (375) and laptop width (1280), light and dark: dashboard (owner and a cutting-only user), every ledger, invoice form (lines as a small form on the phone), invoices list, trader account and statement, expenses, profits, cost per piece, users, log, settings, the menu, the assistant panel and the login screen. The invoice and statement paper were compared element by element with the old CSS (screen, PDF capture, print): identical, apart from the on-screen "فتح" button in the statement, which is hidden in the PDF and in print. The page just before this change was build `2026-12-09.2-assistant`.
+Build `2026-12-09.4-assistant`: the dashboard shortcuts stay 2 per row on 360px-wide phones (most Android phones); before, they fell to one per row there.
+Build `2026-12-09.5-assistant`: dark mode removed at the owner's request, so Eagle is always light for everyone. Removed: the dark colours, the "المظهر" card in ⚙️ الإعدادات with its code, and the assistant's light/dark entry. Checked on a phone set to dark mode: light page, light date picker, no console errors.
+
 **Not tested yet:**
 - sending through real Gmail SMTP on the server;
 - printing from a real phone (only the print CSS was checked);
@@ -316,6 +332,7 @@ Production and attendance ledgers, debt ageing, photos of supplier invoices, bar
   1. added to `key_readers` / `key_writers` in `api.php` (otherwise only the admin can use it);
   2. added to `LB` in the last `<script>` and to `LBL` in `__main`.
 - Keep the data shape in section 4.4.
+- **Styling:** colours only through the CSS variables (§4.5); don't restyle `.paper` or the print rules (they are the printed invoice and the PDF).
 - **Before any risky change:** take a JSON backup from the backup page.
 
 ## 13. Git branches
